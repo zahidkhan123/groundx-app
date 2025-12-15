@@ -1,0 +1,15 @@
+current directory: /Users/devzor/Desktop/Projects/SportsHub/vendor/bundle/ruby/3.1.0/gems/nkf-0.2.0/ext/nkf
+/Users/devzor/.rbenv/versions/3.1.0/bin/ruby -I /Users/devzor/.rbenv/versions/3.1.0/lib/ruby/3.1.0 -r ./siteconf20251106-21597-ychozj.rb extconf.rb
+creating Makefile
+
+current directory: /Users/devzor/Desktop/Projects/SportsHub/vendor/bundle/ruby/3.1.0/gems/nkf-0.2.0/ext/nkf
+make DESTDIR\= clean
+
+current directory: /Users/devzor/Desktop/Projects/SportsHub/vendor/bundle/ruby/3.1.0/gems/nkf-0.2.0/ext/nkf
+make DESTDIR\=
+compiling nkf.c
+linking shared-object nkf.bundle
+
+current directory: /Users/devzor/Desktop/Projects/SportsHub/vendor/bundle/ruby/3.1.0/gems/nkf-0.2.0/ext/nkf
+make DESTDIR\= install
+/usr/bin/install -c -m 0755 nkf.bundle ./.gem.20251106-21597-tuudms

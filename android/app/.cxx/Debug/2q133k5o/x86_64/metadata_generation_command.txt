@@ -1,0 +1,24 @@
+                        -H/Users/macbook/Desktop/sportX/SportsHub/node_modules/react-native/ReactAndroid/cmake-utils/default-app-setup
+-DCMAKE_SYSTEM_NAME=Android
+-DCMAKE_EXPORT_COMPILE_COMMANDS=ON
+-DCMAKE_SYSTEM_VERSION=24
+-DANDROID_PLATFORM=android-24
+-DANDROID_ABI=x86_64
+-DCMAKE_ANDROID_ARCH_ABI=x86_64
+-DANDROID_NDK=/Users/macbook/Library/Android/sdk/ndk/27.0.12077973
+-DCMAKE_ANDROID_NDK=/Users/macbook/Library/Android/sdk/ndk/27.0.12077973
+-DCMAKE_TOOLCHAIN_FILE=/Users/macbook/Library/Android/sdk/ndk/27.0.12077973/build/cmake/android.toolchain.cmake
+-DCMAKE_MAKE_PROGRAM=/Users/macbook/Library/Android/sdk/cmake/3.22.1/bin/ninja
+-DCMAKE_LIBRARY_OUTPUT_DIRECTORY=/Users/macbook/Desktop/sportX/SportsHub/android/app/build/intermediates/cxx/Debug/2q133k5o/obj/x86_64
+-DCMAKE_RUNTIME_OUTPUT_DIRECTORY=/Users/macbook/Desktop/sportX/SportsHub/android/app/build/intermediates/cxx/Debug/2q133k5o/obj/x86_64
+-DCMAKE_BUILD_TYPE=Debug
+-DCMAKE_FIND_ROOT_PATH=/Users/macbook/Desktop/sportX/SportsHub/android/app/.cxx/Debug/2q133k5o/prefab/x86_64/prefab
+-B/Users/macbook/Desktop/sportX/SportsHub/android/app/.cxx/Debug/2q133k5o/x86_64
+-GNinja
+-DPROJECT_BUILD_DIR=/Users/macbook/Desktop/sportX/SportsHub/android/app/build
+-DPROJECT_ROOT_DIR=/Users/macbook/Desktop/sportX/SportsHub/android
+-DREACT_ANDROID_DIR=/Users/macbook/Desktop/sportX/SportsHub/node_modules/react-native/ReactAndroid
+-DANDROID_STL=c++_shared
+-DANDROID_SUPPORT_FLEXIBLE_PAGE_SIZES=ON
+                        Build command args: []
+                        Version: 2
