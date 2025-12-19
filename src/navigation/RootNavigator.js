@@ -24,6 +24,7 @@ import RoleSelectionScreen from '../screens/auth/RoleSelectionScreen';
 import ProfileSetupScreen from '../screens/auth/ProfileSetupScreen';
 import ForgotPasswordScreen from '../screens/auth/ForgotPasswordScreen';
 import ResetPasswordScreen from '../screens/auth/ResetPasswordScreen';
+import GroundReviewsScreen from '../screens/reviews/GroundReviewsScreen';
 // Old screens - kept for backward compatibility if needed
 // import RegisterScreen1 from '../screens/auth/RegisterScreen1';
 // import RegisterScreen2 from '../screens/auth/RegisterScreen2';
@@ -36,11 +37,22 @@ import MessagesScreen from '../screens/main/MessagesScreen';
 import ProfileScreen from '../screens/main/ProfileScreen';
 import GroundsListScreen from '../screens/main/GroundsListScreen';
 import MyBookingsScreen from '../screens/main/MyBookingsScreen';
-import EditProfileScreen from '../screens/main/EditProfileScreen';
-import AppSettingsScreen from '../screens/main/AppSettingsScreen';
+import EditProfileScreen from '../screens/main/EditProfileScreen.tsx';
+import AppSettingsScreen from '../screens/main/AppSettingsScreen.tsx';
+import HelpFeedbackScreen from '../screens/main/HelpFeedbackScreen.tsx';
+import PrivacyPolicyScreen from '../screens/main/PrivacyPolicyScreen.tsx';
+import TermsConditionsScreen from '../screens/main/TermsConditionsScreen.tsx';
+import FeedbackScreen from '../screens/main/FeedbackScreen.tsx';
 import PackagesScreen from '../screens/main/PackagesScreen';
 import MyCreditsScreen from '../screens/main/MyCreditsScreen';
 import UpgradeAdScreen from '../screens/main/UpgradeAdScreen';
+// Plan screens
+import PlanOverviewScreen from '../screens/main/PlanOverviewScreen';
+import PlanComparisonScreen from '../screens/main/PlanComparisonScreen';
+import PlansCarouselScreen from '../screens/main/PlansCarouselScreen';
+import PlanDetailsScreen from '../screens/main/PlanDetailsScreen';
+import PaymentScreen from '../screens/main/PaymentScreen';
+import EarningsScreen from '../screens/main/EarningsScreen';
 // Ground Booking Screens
 // import GroundsListScreen from '../screens/main/GroundsListScreen';
 import GroundDetailScreen from '../screens/main/GroundDetailScreen';
@@ -55,6 +67,13 @@ import OwnerGroundsScreen from '../screens/main/OwnerGroundsScreen';
 import PricingManagementScreen from '../screens/main/PricingManagementScreen';
 import { VerificationScreen } from '../screens/main/VerificationScreen';
 import MarketplaceHomeScreen from '../screens/main/MarketplaceHomeScreen';
+import ServicesHomeScreen from '../screens/main/ServicesHomeScreen';
+import BuildNewGroundFlowScreen from '../screens/main/BuildNewGroundFlowScreen';
+import MaintainGroundFlowScreen from '../screens/main/MaintainGroundFlowScreen';
+import ServiceRequestSuccessScreen from '../screens/main/ServiceRequestSuccessScreen';
+import UserReviewsScreen from '../screens/reviews/UserReviewsScreen';
+import OwnerReviewsScreen from '../screens/reviews/OwnerReviewsScreen';
+import MyFavoritesScreen from '../screens/main/MyFavoritesScreen';
 const Stack = createNativeStackNavigator();
 const Tab = createBottomTabNavigator();
 
@@ -367,7 +386,7 @@ const MainTabs = () => {
         />
         <Tab.Screen
         name="Services"
-        component={MarketplaceHomeScreen}
+        component={ServicesHomeScreen}
         options={{ tabBarLabel: 'Services' }}
       />
       </>
@@ -408,8 +427,12 @@ const MainStack = () => (
   >
     <Stack.Screen name="MainTabs" component={MainTabs} />
     <Stack.Screen name="HomeV2" component={HomeScreenV2} />
-    <Stack.Screen name="EditProfile" component={EditProfileScreen} />
-    <Stack.Screen name="AppSettings" component={AppSettingsScreen} />
+    <Stack.Screen name="EditProfile" component={EditProfileScreen} options={{ headerShown: false }} />
+    <Stack.Screen name="AppSettings" component={AppSettingsScreen} options={{ headerShown: false }} />
+    <Stack.Screen name="HelpFeedback" component={HelpFeedbackScreen} options={{ headerShown: false }} />
+    <Stack.Screen name="PrivacyPolicy" component={PrivacyPolicyScreen} options={{ headerShown: false }} />
+    <Stack.Screen name="TermsConditions" component={TermsConditionsScreen} options={{ headerShown: false }} />
+    <Stack.Screen name="Feedback" component={FeedbackScreen} options={{ headerShown: false }} />
     <Stack.Screen
       name="Packages"
       component={PackagesScreen}
@@ -444,6 +467,11 @@ const MainStack = () => (
     <Stack.Screen
       name="MyBookings"
       component={MyBookingsScreen}
+      options={{ headerShown: false }}
+    />
+    <Stack.Screen
+      name="MyFavorites"
+      component={MyFavoritesScreen}
       options={{ headerShown: false }}
     />
     <Stack.Screen
@@ -484,6 +512,69 @@ const MainStack = () => (
     <Stack.Screen
       name="Verification"
       component={VerificationScreen}
+      options={{ headerShown: false }}
+    />
+    {/* Plan Screens */}
+    <Stack.Screen
+      name="PlanOverview"
+      component={PlanOverviewScreen}
+      options={{ headerShown: false }}
+    />
+    <Stack.Screen
+      name="PlanComparison"
+      component={PlanComparisonScreen}
+      options={{ headerShown: false }}
+    />
+    <Stack.Screen
+      name="PlansCarousel"
+      component={PlansCarouselScreen}
+      options={{ headerShown: false }}
+    />
+    <Stack.Screen
+      name="PlanDetails"
+      component={PlanDetailsScreen}
+      options={{ headerShown: false }}
+    />
+    <Stack.Screen
+      name="Payment"
+      component={PaymentScreen}
+      options={{ headerShown: false }}
+    />
+    <Stack.Screen
+      name="Earnings"
+      component={EarningsScreen}
+      options={{ headerShown: false }}
+    />
+    {/* Service Request Screens */}
+    <Stack.Screen
+      name="BuildNewGroundFlow"
+      component={BuildNewGroundFlowScreen}
+      options={{ headerShown: false }}
+    />
+    <Stack.Screen
+      name="MaintainGroundFlow"
+      component={MaintainGroundFlowScreen}
+      options={{ headerShown: false }}
+    />
+    <Stack.Screen
+      name="ServiceRequestSuccess"
+      component={ServiceRequestSuccessScreen}
+      options={{ headerShown: false }}
+    />
+    {/* Review Screens */}
+    <Stack.Screen
+      name="UserReviews"
+      component={UserReviewsScreen}
+      options={{ headerShown: false }}
+    />
+    <Stack.Screen
+      name="OwnerReviews"
+      component={OwnerReviewsScreen}
+      options={{ headerShown: false }}
+    />
+    <Stack.Screen
+      name="GroundReviews"
+      component={GroundReviewsScreen}
       options={{ headerShown: false }}
     />
   </Stack.Navigator>

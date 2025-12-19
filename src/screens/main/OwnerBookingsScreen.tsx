@@ -86,6 +86,32 @@ export default function OwnerBookingsScreen({ navigation }: OwnerBookingsScreenP
     }
   };
 
+  const handleMarkAsAttended = async (bookingId: string) => {
+    try {
+      const response = await bookingsAPI.markAsAttended(bookingId);
+      if (response.success) {
+        Toast.show({
+          type: 'success',
+          text1: 'Marked as Attended',
+          text2: 'User can now review this booking',
+        });
+        loadBookings();
+      } else {
+        Toast.show({
+          type: 'error',
+          text1: 'Error',
+          text2: response.message || 'Failed to mark as attended',
+        });
+      }
+    } catch (error: any) {
+      Toast.show({
+        type: 'error',
+        text1: 'Error',
+        text2: error.message || 'Failed to mark as attended',
+      });
+    }
+  };
+
   const getStatusColor = (status: string) => {
     switch (status) {
       case 'confirmed':
@@ -155,6 +181,19 @@ export default function OwnerBookingsScreen({ navigation }: OwnerBookingsScreenP
         >
           <Text style={styles.completeButtonText}>Mark as Completed</Text>
         </TouchableOpacity>
+      )}
+      {item.status === 'completed' && !item.attended && (
+        <TouchableOpacity
+          style={[styles.actionButton, styles.attendedButton]}
+          onPress={() => handleMarkAsAttended(item._id)}
+        >
+          <Text style={styles.attendedButtonText}>Mark as Attended</Text>
+        </TouchableOpacity>
+      )}
+      {item.status === 'completed' && item.attended && (
+        <View style={styles.attendedBadge}>
+          <Text style={styles.attendedBadgeText}>✓ Attended - User can review</Text>
+        </View>
       )}
     </TouchableOpacity>
   );

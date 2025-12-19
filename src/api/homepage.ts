@@ -24,6 +24,8 @@ export interface Banner {
       state?: string;
       country: string;
     };
+    averageRating?: number;
+    totalReviews?: number;
   };
   order: number;
   isActive: boolean;
@@ -36,11 +38,13 @@ export interface NearbyGroundsParams {
   lng: number;
   radius?: number;
   sport?: string;
+  city?: string;
   minPrice?: number;
   maxPrice?: number;
   amenities?: string[];
   page?: number;
   limit?: number;
+  search?: string;
 }
 
 export interface GroundWithDistance extends Ground {
@@ -99,6 +103,7 @@ export const homepageAPI = {
     minPrice?: number;
     maxPrice?: number;
     amenities?: string[];
+    search?: string;
   }): Promise<{
     success: boolean;
     data: GroundWithDistance[];

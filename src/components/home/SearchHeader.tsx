@@ -58,13 +58,15 @@ export const SearchHeader: React.FC<SearchHeaderProps> = ({
             <Icon name="close-circle" size={20} color="#999" />
           </TouchableOpacity>
         )}
-        {/* <TouchableOpacity
-          onPress={onFilterPress}
-          style={styles.filterIconContainer}
-          hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
-        >
-          <Icon name="filter-outline" size={20} color="#00FFA3" />
-        </TouchableOpacity> */}
+        {onFilterPress && (
+          <TouchableOpacity
+            onPress={onFilterPress}
+            style={styles.filterIconContainer}
+            hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
+          >
+            <Icon name="filter-outline" size={20} color="#00FFA3" />
+          </TouchableOpacity>
+        )}
       </View>
     </View>
   );

@@ -1,5 +1,5 @@
 // path: SportsHub/src/screens/main/CreateGroundScreen.tsx
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import {
   View,
   Text,
@@ -19,32 +19,12 @@ import { launchImageLibrary } from 'react-native-image-picker';
 import { Picker } from '@react-native-picker/picker';
 import DateTimePicker from '@react-native-community/datetimepicker';
 import { groundsAPI, CreateGroundData } from '../../api/grounds';
+import { getMyPlan, PlanUsage } from '../../api/plan';
+import { getAppConfig, AppConfig } from '../../services/appConfig';
 import uploadService from '../../services/uploadService';
 import Toast from 'react-native-toast-message';
 
-const SPORTS = [
-  { value: 'cricket', label: 'Cricket' },
-  { value: 'football', label: 'Football' },
-  { value: 'hockey', label: 'Hockey' },
-  { value: 'badminton', label: 'Badminton' },
-  { value: 'table_tennis', label: 'Table Tennis' },
-  { value: 'volleyball', label: 'Volleyball' },
-  { value: 'tennis', label: 'Tennis' },
-  { value: 'basketball', label: 'Basketball' },
-  { value: 'baseball', label: 'Baseball' },
-  { value: 'kabaddi', label: 'Kabaddi' },
-  { value: 'squash', label: 'Squash' },
-  { value: 'golf', label: 'Golf' },
-  { value: 'rugby', label: 'Rugby' },
-  { value: 'athletics', label: 'Athletics' },
-  { value: 'swimming', label: 'Swimming' },
-  { value: 'handball', label: 'Handball' },
-  { value: 'chess', label: 'Chess' },
-  { value: 'cycling', label: 'Cycling' },
-  { value: 'boxing', label: 'Boxing' },
-  { value: 'paddling', label: 'Paddling' },
-  { value: 'others', label: 'Others' },
-];
+// Sports, facilities, states, cities will be loaded from app config
 
 const DAYS_OF_WEEK = [
   { value: 0, label: 'Sunday' },
@@ -56,18 +36,7 @@ const DAYS_OF_WEEK = [
   { value: 6, label: 'Saturday' },
 ];
 
-const FACILITIES = [
-  'parking',
-  'changing_rooms',
-  'lights',
-  'water',
-  'washroom',
-  'cafeteria',
-  'first_aid',
-  'wifi',
-  'security',
-  'locker_room',
-];
+// Facilities will be loaded from app config
 
 // Helper function to format time to HH:mm (24-hour format) for API
 const formatTime24Hour = (date: Date): string => {
@@ -413,7 +382,68 @@ export default function CreateGroundScreen({ navigation }: CreateGroundScreenPro
     facilities: [] as string[],
     cancellationPolicy: 'moderate' as 'flexible' | 'moderate' | 'strict',
     images: [] as Array<string | { url: string; key: string }>,
+    isFeatured: false,
+    isSponsored: false,
   });
+  
+  const [planUsage, setPlanUsage] = useState<{ featuredUsed: number; featuredLimit: number; sponsoredUsed: number; sponsoredLimit: number } | null>(null);
+  const [appConfig, setAppConfig] = useState<AppConfig | null>(null);
+  const [loadingConfig, setLoadingConfig] = useState(true);
+  const [selectedState, setSelectedState] = useState<string>('');
+  
+  // Fetch plan usage and app config on mount
+  useEffect(() => {
+    const fetchData = async () => {
+      try {
+        // Fetch plan usage
+        const planResponse = await getMyPlan();
+        if (planResponse && planResponse.usage) {
+          setPlanUsage({
+            featuredUsed: planResponse.usage.featuredUsed || 0,
+            featuredLimit: planResponse.usage.featuredLimit || 0,
+            sponsoredUsed: planResponse.usage.sponsoredUsed || 0,
+            sponsoredLimit: planResponse.usage.sponsoredLimit || 0,
+          });
+        }
+        
+        // Fetch app config
+        const config = await getAppConfig();
+        setAppConfig(config);
+      } catch (error) {
+        console.error('Failed to fetch data:', error);
+        Toast.show({
+          type: 'error',
+          text1: 'Error',
+          text2: 'Failed to load configuration. Please try again.',
+        });
+      } finally {
+        setLoadingConfig(false);
+      }
+    };
+    fetchData();
+  }, []);
+
+  // Get cities for selected state
+  const getCitiesForState = (stateId: string) => {
+    if (!appConfig || !stateId) return [];
+    const state = appConfig.states.find((s) => s._id === stateId);
+    return state?.cities || [];
+  };
+
+  // Get sports list from config
+  const getSportsList = () => {
+    if (!appConfig) return [];
+    return appConfig.sports.map((sport) => ({
+      value: sport._id,
+      label: sport.name,
+    }));
+  };
+
+  // Get facilities list from config
+  const getFacilitiesList = () => {
+    if (!appConfig) return [];
+    return appConfig.facilities.map((facility) => facility.name);
+  };
 
   const handleInputChange = (field: string, value: any) => {
     if (field.includes('.')) {
@@ -586,11 +616,11 @@ export default function CreateGroundScreen({ navigation }: CreateGroundScreenPro
       return;
     }
 
-    if (!formData.location.address || !formData.location.city) {
+    if (!formData.location.address || !formData.location.state || !formData.location.city) {
       Toast.show({
         type: 'error',
         text1: 'Validation Error',
-        text2: 'Please provide address and city',
+        text2: 'Please provide address, state, and city',
       });
       return;
     }
@@ -646,7 +676,7 @@ export default function CreateGroundScreen({ navigation }: CreateGroundScreenPro
         location: {
           address: formData.location.address,
           city: formData.location.city,
-          state: formData.location.state || undefined,
+          state: formData.location.state,
           country: formData.location.country,
           coordinates:
             formData.location.coordinates.latitude && formData.location.coordinates.longitude
@@ -686,6 +716,8 @@ export default function CreateGroundScreen({ navigation }: CreateGroundScreenPro
             ? { url: img, key: `grounds/${Date.now()}-${Math.random()}.jpg` }
             : img
         ),
+        isFeatured: formData.isFeatured,
+        isSponsored: formData.isSponsored,
       };
 
       const response = await groundsAPI.createGround(groundData);
@@ -739,38 +771,32 @@ export default function CreateGroundScreen({ navigation }: CreateGroundScreenPro
             />
             <View style={styles.pickerContainer}>
               <Text style={styles.pickerLabel}>Sport Type *</Text>
-              <ScrollView horizontal showsHorizontalScrollIndicator={false}>
-                {SPORTS.map((sport) => (
-                  <TouchableOpacity
-                    key={sport.value}
-                    style={[
-                      styles.chip,
-                      formData.sportType === sport.value && styles.chipSelected,
-                    ]}
-                    onPress={() => handleInputChange('sportType', sport.value)}
-                  >
-                    <Text
+              {loadingConfig ? (
+                <ActivityIndicator size="small" color="#00FFA3" style={{ marginVertical: 10 }} />
+              ) : (
+                <ScrollView horizontal showsHorizontalScrollIndicator={false}>
+                  {getSportsList().map((sport) => (
+                    <TouchableOpacity
+                      key={sport.value}
                       style={[
-                        styles.chipText,
-                        formData.sportType === sport.value && styles.chipTextSelected,
+                        styles.chip,
+                        formData.sportType === sport.value && styles.chipSelected,
                       ]}
+                      onPress={() => handleInputChange('sportType', sport.value)}
                     >
-                      {sport.label}
-                    </Text>
-                  </TouchableOpacity>
-                ))}
-              </ScrollView>
+                      <Text
+                        style={[
+                          styles.chipText,
+                          formData.sportType === sport.value && styles.chipTextSelected,
+                        ]}
+                      >
+                        {sport.label}
+                      </Text>
+                    </TouchableOpacity>
+                  ))}
+                </ScrollView>
+              )}
             </View>
-            {/* Show an input if 'others' is selected */}
-            {formData.sportType === 'others' && (
-              <TextInput
-                style={styles.input}
-                placeholder="Please specify the sport *"
-                placeholderTextColor="#fff"
-                value={formData.otherSportType}
-                onChangeText={(value) => handleInputChange('otherSportType', value)}
-              />
-            )}
             <TextInput
               style={[styles.input, styles.textArea]}
               placeholder="Description"
@@ -793,20 +819,50 @@ export default function CreateGroundScreen({ navigation }: CreateGroundScreenPro
               onChangeText={(value) => handleInputChange('location.address', value)}
             />
             <View style={styles.row}>
-              <TextInput
-                style={[styles.input, styles.halfInput]}
-                placeholder="City *"
-                placeholderTextColor="#fff"
-                value={formData.location.city}
-                onChangeText={(value) => handleInputChange('location.city', value)}
-              />
-              <TextInput
-                style={[styles.input, styles.halfInput]}
-                placeholder="State"
-                placeholderTextColor="#fff"
-                value={formData.location.state}
-                onChangeText={(value) => handleInputChange('location.state', value)}
-              />
+              <View style={styles.halfInput}>
+                <Text style={styles.pickerLabel}>State *</Text>
+                {loadingConfig ? (
+                  <ActivityIndicator size="small" color="#00FFA3" style={{ marginVertical: 10 }} />
+                ) : (
+                  <View style={styles.pickerWrapper}>
+                    <Picker
+                      selectedValue={formData.location.state}
+                      onValueChange={(value) => {
+                        handleInputChange('location.state', value);
+                        handleInputChange('location.city', '');
+                      }}
+                      style={styles.picker}
+                      dropdownIconColor="#00FFA3"
+                    >
+                      <Picker.Item label="Select State" value="" />
+                      {appConfig?.states.map((state) => (
+                        <Picker.Item key={state._id} label={state.name} value={state._id} />
+                      ))}
+                    </Picker>
+                  </View>
+                )}
+              </View>
+              <View style={styles.halfInput}>
+                <Text style={styles.pickerLabel}>City *</Text>
+                {loadingConfig ? (
+                  <ActivityIndicator size="small" color="#00FFA3" style={{ marginVertical: 10 }} />
+                ) : (
+                  <View style={styles.pickerWrapper}>
+                    <Picker
+                      selectedValue={formData.location.city}
+                      onValueChange={(value) => handleInputChange('location.city', value)}
+                      style={styles.picker}
+                      dropdownIconColor="#00FFA3"
+                      enabled={!!formData.location.state}
+                    >
+                      <Picker.Item label={formData.location.state ? "Select City" : "Select State first"} value="" />
+                      {getCitiesForState(formData.location.state).map((city) => (
+                        <Picker.Item key={city._id} label={city.name} value={city._id} />
+                      ))}
+                    </Picker>
+                  </View>
+                )}
+              </View>
             </View>
             <TextInput
               style={styles.input}
@@ -1181,28 +1237,124 @@ export default function CreateGroundScreen({ navigation }: CreateGroundScreenPro
           {/* Facilities */}
           <View style={styles.section}>
             <Text style={styles.sectionTitle}>Facilities</Text>
-            <View style={styles.facilitiesContainer}>
-              {FACILITIES.map((facility) => (
-                <TouchableOpacity
-                  key={facility}
-                  style={[
-                    styles.facilityChip,
-                    formData.facilities.includes(facility) && styles.facilityChipSelected,
-                  ]}
-                  onPress={() => handleFacilityToggle(facility)}
-                >
-                  <Text
+            {loadingConfig ? (
+              <ActivityIndicator size="small" color="#00FFA3" style={{ marginVertical: 20 }} />
+            ) : (
+              <View style={styles.facilitiesContainer}>
+                {getFacilitiesList().map((facility) => (
+                  <TouchableOpacity
+                    key={facility}
                     style={[
-                      styles.facilityChipText,
-                      formData.facilities.includes(facility) && styles.facilityChipTextSelected,
+                      styles.facilityChip,
+                      formData.facilities.includes(facility) && styles.facilityChipSelected,
                     ]}
+                    onPress={() => handleFacilityToggle(facility)}
                   >
-                    {facility.replace('_', ' ')}
-                  </Text>
-                </TouchableOpacity>
-              ))}
-            </View>
+                    <Text
+                      style={[
+                        styles.facilityChipText,
+                        formData.facilities.includes(facility) && styles.facilityChipTextSelected,
+                      ]}
+                    >
+                      {facility.replace('_', ' ')}
+                    </Text>
+                  </TouchableOpacity>
+                ))}
+              </View>
+            )}
           </View>
+
+          {/* Featured & Sponsored Options */}
+          {planUsage && (planUsage.featuredLimit > 0 || planUsage.sponsoredLimit > 0) && (
+            <View style={styles.section}>
+              <Text style={styles.sectionTitle}>Promotion Options</Text>
+              <Text style={styles.label}>Make your ground stand out with premium visibility</Text>
+              
+              {planUsage.featuredLimit > 0 && (
+                <TouchableOpacity
+                  style={[
+                    styles.promotionCard,
+                    formData.isFeatured && styles.promotionCardSelected,
+                    planUsage.featuredUsed >= planUsage.featuredLimit && styles.promotionCardDisabled,
+                  ]}
+                  onPress={() => {
+                    if (planUsage.featuredUsed < planUsage.featuredLimit) {
+                      handleInputChange('isFeatured', !formData.isFeatured);
+                    } else {
+                      Toast.show({
+                        type: 'error',
+                        text1: 'Limit Reached',
+                        text2: `You've used all ${planUsage.featuredLimit} featured slots. Upgrade your plan for more.`,
+                      });
+                    }
+                  }}
+                  disabled={planUsage.featuredUsed >= planUsage.featuredLimit}
+                >
+                  <View style={styles.promotionContent}>
+                    <Icon 
+                      name={formData.isFeatured ? 'star' : 'star-outline'} 
+                      size={24} 
+                      color={formData.isFeatured ? '#FFD700' : '#00FFA3'} 
+                    />
+                    <View style={styles.promotionTextContainer}>
+                      <Text style={styles.promotionTitle}>Featured Listing</Text>
+                      <Text style={styles.promotionDescription}>
+                        Get priority visibility in search results
+                      </Text>
+                      <Text style={styles.promotionLimit}>
+                        {planUsage.featuredUsed} / {planUsage.featuredLimit} used
+                      </Text>
+                    </View>
+                  </View>
+                  {formData.isFeatured && (
+                    <Icon name="checkmark-circle" size={24} color="#00FFA3" />
+                  )}
+                </TouchableOpacity>
+              )}
+
+              {planUsage.sponsoredLimit > 0 && (
+                <TouchableOpacity
+                  style={[
+                    styles.promotionCard,
+                    formData.isSponsored && styles.promotionCardSelected,
+                    planUsage.sponsoredUsed >= planUsage.sponsoredLimit && styles.promotionCardDisabled,
+                  ]}
+                  onPress={() => {
+                    if (planUsage.sponsoredUsed < planUsage.sponsoredLimit) {
+                      handleInputChange('isSponsored', !formData.isSponsored);
+                    } else {
+                      Toast.show({
+                        type: 'error',
+                        text1: 'Limit Reached',
+                        text2: `You've used all ${planUsage.sponsoredLimit} sponsored slots. Upgrade your plan for more.`,
+                      });
+                    }
+                  }}
+                  disabled={planUsage.sponsoredUsed >= planUsage.sponsoredLimit}
+                >
+                  <View style={styles.promotionContent}>
+                    <Icon 
+                      name={formData.isSponsored ? 'flash' : 'flash-outline'} 
+                      size={24} 
+                      color={formData.isSponsored ? '#FFD700' : '#00FFA3'} 
+                    />
+                    <View style={styles.promotionTextContainer}>
+                      <Text style={styles.promotionTitle}>Sponsored Listing</Text>
+                      <Text style={styles.promotionDescription}>
+                        Premium placement at the top of listings
+                      </Text>
+                      <Text style={styles.promotionLimit}>
+                        {planUsage.sponsoredUsed} / {planUsage.sponsoredLimit} used
+                      </Text>
+                    </View>
+                  </View>
+                  {formData.isSponsored && (
+                    <Icon name="checkmark-circle" size={24} color="#00FFA3" />
+                  )}
+                </TouchableOpacity>
+              )}
+            </View>
+          )}
 
           {/* Images */}
           <View style={styles.section}>
@@ -1543,6 +1695,57 @@ const styles = StyleSheet.create({
     color: '#FFFFFF',
     fontSize: 14,
     fontWeight: '600',
+  },
+  promotionCard: {
+    backgroundColor: 'rgba(255, 255, 255, 0.05)',
+    padding: 16,
+    borderRadius: 12,
+    marginBottom: 12,
+    borderWidth: 1,
+    borderColor: 'rgba(255, 255, 255, 0.1)',
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
+  promotionCardSelected: {
+    borderColor: '#00FFA3',
+    backgroundColor: 'rgba(0, 255, 163, 0.1)',
+  },
+  promotionCardDisabled: {
+    opacity: 0.5,
+  },
+  promotionContent: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    flex: 1,
+  },
+  promotionTextContainer: {
+    marginLeft: 12,
+    flex: 1,
+  },
+  promotionTitle: {
+    fontSize: 16,
+    fontWeight: '600',
+    color: '#FFFFFF',
+    marginBottom: 4,
+  },
+  promotionDescription: {
+    fontSize: 12,
+    color: '#999',
+    marginBottom: 4,
+  },
+  promotionLimit: {
+    fontSize: 11,
+    color: '#00FFA3',
+    fontWeight: '500',
+  },
+  pickerWrapper: {
+    borderWidth: 1,
+    borderColor: 'rgba(255, 255, 255, 0.2)',
+    borderRadius: 8,
+    backgroundColor: 'rgba(255, 255, 255, 0.05)',
+    marginTop: 8,
+    overflow: 'hidden',
   },
   checkboxContainer: {
     marginBottom: 12,

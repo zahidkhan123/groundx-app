@@ -188,6 +188,20 @@ export default function OwnerDashboardScreen({
             <Icon name="calendar-outline" size={24} color="#00FFA3" />
             <Text style={styles.actionButtonText}>View Bookings</Text>
           </TouchableOpacity>
+          <TouchableOpacity
+            style={styles.actionButton}
+            onPress={() => navigation.navigate('PlanOverview')}
+          >
+            <Icon name="card-outline" size={24} color="#00FFA3" />
+            <Text style={styles.actionButtonText}>My Plan</Text>
+          </TouchableOpacity>
+          <TouchableOpacity
+            style={styles.actionButton}
+            onPress={() => navigation.navigate('Earnings')}
+          >
+            <Icon name="cash-outline" size={24} color="#00FFA3" />
+            <Text style={styles.actionButtonText}>Earnings</Text>
+          </TouchableOpacity>
         </View>
 
         <View style={styles.section}>

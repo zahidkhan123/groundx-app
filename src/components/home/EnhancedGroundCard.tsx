@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import {
   View,
   Text,
@@ -6,9 +6,11 @@ import {
   Image,
   TouchableOpacity,
   Dimensions,
+  Animated,
 } from 'react-native';
 import Icon from 'react-native-vector-icons/Ionicons';
-import { Ground, GroundWithDistance } from '../../api/grounds';
+import { Ground } from '../../api/grounds';
+import { GroundWithDistance } from '../../api/homepage';
 
 interface EnhancedGroundCardProps {
   ground: Ground | GroundWithDistance;
@@ -16,6 +18,7 @@ interface EnhancedGroundCardProps {
   onFavoritePress?: (groundId: string) => void;
   isFavorite?: boolean;
   showAvailability?: boolean;
+  // showFavoriteButton?: boolean;
 }
 
 const { width } = Dimensions.get('window');
@@ -27,8 +30,42 @@ export const EnhancedGroundCard: React.FC<EnhancedGroundCardProps> = ({
   onFavoritePress,
   isFavorite = false,
   showAvailability = true,
+  // showFavoriteButton = true,
 }) => {
+  const showFavoriteButton = true; // Always show favorite button
   const [favorite, setFavorite] = useState(isFavorite);
+  const [loading, setLoading] = useState(false);
+  const scaleAnim = new Animated.Value(1);
+
+  useEffect(() => {
+    setFavorite(isFavorite);
+  }, [isFavorite]);
+
+  const animatePress = () => {
+    Animated.sequence([
+      Animated.spring(scaleAnim, {
+        toValue: 0.9,
+        useNativeDriver: true,
+      }),
+      Animated.spring(scaleAnim, {
+        toValue: 1,
+        useNativeDriver: true,
+      }),
+    ]).start();
+  };
+
+  const handleFavoritePress = () => {
+    if (loading) return;
+    
+    animatePress();
+    const newFavoriteState = !favorite;
+    setFavorite(newFavoriteState); // Optimistic update
+    
+    // Call parent callback - parent handles API call
+    if (onFavoritePress) {
+      onFavoritePress(ground._id);
+    }
+  };
 
   const imageUrl = ground.images && ground.images.length > 0
     ? ground.images[0].url
@@ -39,16 +76,10 @@ export const EnhancedGroundCard: React.FC<EnhancedGroundCardProps> = ({
       ? `${ground.distanceKilometers.toFixed(1)} km`
       : null;
 
-  const handleFavoritePress = () => {
-    if (onFavoritePress) {
-      setFavorite(!favorite);
-      onFavoritePress(ground._id);
-    }
-  };
-
-  // Mock rating - replace with actual rating from ground data if available
-  const rating = 4.5;
-  const reviewCount = 24;
+  // Get dynamic rating from ground data
+  const averageRating = ground.averageRating ?? 0;
+  const totalReviews = ground.totalReviews ?? 0;
+  const hasReviews = totalReviews > 0;
 
   return (
     <TouchableOpacity
@@ -60,29 +91,42 @@ export const EnhancedGroundCard: React.FC<EnhancedGroundCardProps> = ({
       <View style={styles.imageContainer}>
         <Image source={{ uri: imageUrl }} style={styles.image} />
         
-        {/* Favorite Icon */}
-        {onFavoritePress && (
-          <TouchableOpacity
-            style={styles.favoriteButton}
-            onPress={(e) => {
-              e.stopPropagation();
-              handleFavoritePress();
-            }}
-            hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
+        {/* Favorite Icon - Wrapped in View to prevent event bubbling */}
+        {showFavoriteButton && (
+          <View
+            style={styles.favoriteButtonContainer}
+            onStartShouldSetResponder={() => true}
+            onResponderTerminationRequest={() => false}
           >
-            <Icon
-              name={favorite ? 'heart' : 'heart-outline'}
-              size={20}
-              color={favorite ? '#FF4444' : '#FFFFFF'}
-            />
-          </TouchableOpacity>
+            <Animated.View style={{ transform: [{ scale: scaleAnim }] }}>
+              <TouchableOpacity
+                style={[styles.favoriteButton, favorite && styles.favoriteButtonActive]}
+                onPress={handleFavoritePress}
+                hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
+                disabled={loading}
+                activeOpacity={0.7}
+              >
+                <Icon
+                  name={favorite ? 'heart' : 'heart-outline'}
+                  size={20}
+                  color={favorite ? '#00FFA3' : '#FFFFFF'}
+                />
+              </TouchableOpacity>
+            </Animated.View>
+          </View>
         )}
 
-        {/* Rating Badge */}
-        <View style={styles.ratingBadge}>
-          <Icon name="star" size={12} color="#FFD700" />
-          <Text style={styles.ratingText}>{rating}</Text>
-        </View>
+        {/* Rating Badge or New Badge */}
+        {hasReviews ? (
+          <View style={styles.ratingBadge}>
+            <Icon name="star" size={12} color="#FFD700" />
+            <Text style={styles.ratingText}>{averageRating.toFixed(1)}</Text>
+          </View>
+        ) : (
+          <View style={styles.newBadge}>
+            <Text style={styles.newBadgeText}>New</Text>
+          </View>
+        )}
 
         {/* Availability Indicator */}
         {showAvailability && (
@@ -105,6 +149,13 @@ export const EnhancedGroundCard: React.FC<EnhancedGroundCardProps> = ({
             {ground.location?.city}, {ground.location?.country}
           </Text>
         </View>
+
+        {/* Review Count */}
+        {hasReviews && (
+          <Text style={styles.reviewCount}>
+            ({totalReviews} {totalReviews === 1 ? 'review' : 'reviews'})
+          </Text>
+        )}
 
         <View style={styles.footer}>
           <View style={{ flexDirection: 'row', alignItems: 'baseline' }}>
@@ -142,13 +193,19 @@ const styles = StyleSheet.create({
     height: '100%',
     backgroundColor: '#1a1a2e',
   },
-  favoriteButton: {
+  favoriteButtonContainer: {
     position: 'absolute',
     top: 8,
     right: 8,
+    zIndex: 100,
+  },
+  favoriteButton: {
     backgroundColor: 'rgba(0, 0, 0, 0.5)',
     borderRadius: 20,
     padding: 6,
+  },
+  favoriteButtonActive: {
+    backgroundColor: 'rgba(0, 255, 163, 0.2)',
   },
   ratingBadge: {
     position: 'absolute',
@@ -166,6 +223,25 @@ const styles = StyleSheet.create({
     fontWeight: '600',
     color: '#FFFFFF',
     marginLeft: 4,
+  },
+  newBadge: {
+    position: 'absolute',
+    top: 8,
+    left: 8,
+    backgroundColor: 'rgba(0, 255, 163, 0.9)',
+    paddingHorizontal: 8,
+    paddingVertical: 4,
+    borderRadius: 12,
+  },
+  newBadgeText: {
+    fontSize: 10,
+    fontWeight: '700',
+    color: '#000000',
+  },
+  reviewCount: {
+    fontSize: 11,
+    color: '#999',
+    marginTop: 4,
   },
   availabilityBadge: {
     position: 'absolute',

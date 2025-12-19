@@ -1,4 +1,3 @@
-// path: SportsHub/src/screens/main/GroundDetailScreen.tsx
 import React, { useState, useEffect, useMemo } from 'react';
 import {
   View,
@@ -45,6 +44,9 @@ export default function GroundDetailScreen({
 
   useEffect(() => {
     loadGround();
+  }, [groundId]);
+
+  useEffect(() => {
     loadAvailability();
   }, [groundId, selectedDate, slotType]);
 
@@ -79,7 +81,6 @@ export default function GroundDetailScreen({
     try {
       setLoadingAvailability(true);
       const dateStr = selectedDate.toISOString().split('T')[0];
-      // Convert slot type to duration parameter
       let slotDuration: string | undefined;
       if (slotType === '3h') {
         slotDuration = '180';
@@ -90,14 +91,41 @@ export default function GroundDetailScreen({
       } else {
         slotDuration = '60'; // Default 1 hour
       }
-      
+
       const response = await groundsAPI.getAvailability(groundId, dateStr, slotDuration);
+
       if (response.success) {
         setAvailability(response.data);
-        // Reset selected slot when slot type changes
         setSelectedSlot(null);
+      } else {
+        // API responded but success=false
+        Toast.show({
+          type: 'error',
+          text1: 'Error',
+          text2: response.message || 'Failed to load availability',
+        });
+        setAvailability(null);
       }
     } catch (error: any) {
+      // Show user-friendly error message if network error occurs
+      // Axios error has typical structure for network errors
+      let message = 'Failed to load availability.';
+      if (error.code === 'ERR_NETWORK' || error.message === 'Network Error') {
+        message = 'Network error. Please check your internet connection.';
+      } else if (error?.response?.data?.message) {
+        message = error.response.data.message;
+      } else if (error?.userMessage) {
+        message = error.userMessage;
+      } else if (typeof error.message === 'string') {
+        message = error.message;
+      }
+      Toast.show({
+        type: 'error',
+        text1: 'Error',
+        text2: message,
+      });
+      setAvailability(null);
+      // Still optionally log for developers
       console.error('Failed to load availability:', error);
     } finally {
       setLoadingAvailability(false);
@@ -136,12 +164,8 @@ export default function GroundDetailScreen({
   const generateTimeSlots = () => {
     if (!ground || !availability) return [];
 
-    // Use slots directly from API response with status and pricing
-    // Backend calculates price with peak pricing, so use priceBreakdown.finalPrice if available
     const slots = availability.slots?.map((s: any) => {
-      // Priority: priceBreakdown.finalPrice (includes peak pricing) > s.price > 0
       const slotPrice = s.priceBreakdown?.finalPrice ?? s.price ?? 0;
-      
       return {
         start: s.startTime,
         end: s.endTime,
@@ -155,7 +179,6 @@ export default function GroundDetailScreen({
     return slots;
   };
 
-  // Generate time slots using useMemo to ensure it updates when dependencies change
   const timeSlots = useMemo(() => generateTimeSlots(), [ground, availability]);
 
   const getSelectedSlotData = () => {
@@ -165,7 +188,6 @@ export default function GroundDetailScreen({
     );
   };
 
-  // Use useMemo to recalculate when selectedSlot or timeSlots change
   const selectedSlotData = useMemo(() => getSelectedSlotData(), [selectedSlot, timeSlots]);
   const totalPrice = selectedSlotData?.price || 0;
   const priceBreakdown = selectedSlotData?.priceBreakdown;
@@ -186,7 +208,6 @@ export default function GroundDetailScreen({
     return null;
   }
 
-  // Check if current user is the owner of this ground
   const isOwner = user && 
     user.role === 'ground_owner' && 
     ground.ownerId && 
@@ -267,11 +288,58 @@ export default function GroundDetailScreen({
           </View>
 
           <View style={styles.ratingRow}>
-            <View style={styles.ratingContainer}>
-              <Icon name="star" size={18} color="#FFD700" />
-              <Text style={styles.ratingText}>4.5</Text>
-              <Text style={styles.reviewCount}>(24 reviews)</Text>
+            {ground.totalReviews && ground.totalReviews > 0 ? (
+              <View style={styles.ratingContainer}>
+                <Icon name="star" size={18} color="#FFD700" />
+                <Text style={styles.ratingText}>
+                  {ground.averageRating?.toFixed(1) ?? '0.0'}
+                </Text>
+                <Text style={styles.reviewCount}>
+                  ({ground.totalReviews} {ground.totalReviews === 1 ? 'review' : 'reviews'})
+                </Text>
+              </View>
+            ) : (
+              <View style={styles.newBadgeContainer}>
+                <Text style={styles.newBadgeText}>New Ground</Text>
+              </View>
+            )}
           </View>
+
+          {/* Reviews Section */}
+          <View style={styles.section}>
+            <View style={styles.sectionHeader}>
+              <Text style={styles.sectionTitle}>Reviews</Text>
+              {ground.totalReviews && ground.totalReviews > 0 && (
+                <TouchableOpacity
+                  onPress={() => navigation.navigate('GroundReviews', {
+                    groundId: ground._id,
+                    groundName: ground.name,
+                  })}
+                  style={styles.seeAllButton}
+                >
+                  <Text style={styles.seeAllText}>See All</Text>
+                  <Icon name="chevron-forward" size={16} color="#00FFA3" />
+                </TouchableOpacity>
+              )}
+            </View>
+            {ground.totalReviews && ground.totalReviews > 0 ? (
+              <View style={styles.reviewsPreview}>
+                <Text style={styles.reviewsPreviewText}>
+                  {ground.totalReviews} {ground.totalReviews === 1 ? 'review' : 'reviews'} available
+                </Text>
+                <Text style={styles.reviewsPreviewSubtext}>
+                  Tap "See All" to read what others are saying about this ground
+                </Text>
+              </View>
+            ) : (
+              <View style={styles.noReviewsContainer}>
+                <Icon name="star-outline" size={32} color="#666" />
+                <Text style={styles.noReviewsText}>No reviews yet</Text>
+                <Text style={styles.noReviewsSubtext}>
+                  Be the first to review this ground!
+                </Text>
+              </View>
+            )}
           </View>
 
           {ground.description && (
@@ -347,35 +415,47 @@ export default function GroundDetailScreen({
               </View>
             </View>
 
-            {loadingAvailability ? (
-              <ActivityIndicator size="small" color="#00FFA3" style={styles.loader} />
-            ) : (
-              <SlotSelector
-                slots={timeSlots.map((slot) => {
-                    const isPeak = slot.priceBreakdown && (
-                      (slot.priceBreakdown.peakHourAdjustments?.length > 0) ||
-                      (slot.priceBreakdown.peakDayAdjustments?.length > 0)
-                    );
-                  return {
-                    start: slot.start,
-                    end: slot.end,
-                    available: slot.available,
-                    status: slot.status as 'available' | 'booked' | 'past',
-                    price: slot.price,
-                    isPeak,
-                  };
-                })}
-                selectedSlot={selectedSlot}
-                onSelectSlot={setSelectedSlot}
-                formatTime={formatTime12Hour}
-              />
-            )}
+            {/* Slots Loader and No Slots found UI */}
+            <View>
+              {loadingAvailability ? (
+                <View style={styles.loader}>
+                  <ActivityIndicator size="small" color="#00FFA3" />
+                </View>
+              ) : timeSlots.length === 0 ? (
+                <View style={{alignItems: 'center', marginVertical: 24}}>
+                  <Text style={{color: '#aaa', fontSize: 16}}>
+                    No slots found for this date and duration.
+                  </Text>
+                </View>
+              ) : (
+                <SlotSelector
+                  slots={timeSlots.map((slot) => {
+                      const isPeak = slot.priceBreakdown && (
+                        (slot.priceBreakdown.peakHourAdjustments?.length > 0) ||
+                        (slot.priceBreakdown.peakDayAdjustments?.length > 0)
+                      );
+                    return {
+                      start: slot.start,
+                      end: slot.end,
+                      available: slot.available,
+                      status: slot.status as 'available' | 'booked' | 'past',
+                      price: slot.price,
+                      isPeak,
+                    };
+                  })}
+                  selectedSlot={selectedSlot}
+                  onSelectSlot={setSelectedSlot}
+                  formatTime={formatTime12Hour}
+                />
+              )}
+            </View>
           </View>
         </View>
       </ScrollView>
 
       {/* Sticky Bottom CTA */}
-      <View style={styles.footer}>
+      {selectedSlot && (
+        <View style={styles.footer}>
         <TouchableOpacity
           style={[styles.bookButton, !selectedSlot && styles.bookButtonDisabled]}
           disabled={!selectedSlot}
@@ -387,6 +467,7 @@ export default function GroundDetailScreen({
           </Text>
         </TouchableOpacity>
       </View>
+      )}
       </SafeAreaView>
     </LinearGradient>
   );
@@ -515,6 +596,19 @@ const styles = StyleSheet.create({
     color: '#999',
     marginLeft: 6,
   },
+  newBadgeContainer: {
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    backgroundColor: 'rgba(0, 255, 163, 0.2)',
+    borderRadius: 8,
+    borderWidth: 1,
+    borderColor: '#00FFA3',
+  },
+  newBadgeText: {
+    fontSize: 14,
+    fontWeight: '700',
+    color: '#00FFA3',
+  },
   metaRow: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -595,6 +689,7 @@ const styles = StyleSheet.create({
   },
   loader: {
     marginVertical: 16,
+    alignItems: 'center',
   },
   slotsContainer: {
     flexDirection: 'row',
@@ -703,7 +798,7 @@ const styles = StyleSheet.create({
     right: 0,
     padding: 16,
     paddingBottom: 32,
-    backgroundColor: 'rgba(0, 0, 0, 0.95)',
+    backgroundColor: 'transparent', // No background, so shows seamless gradient
     borderTopWidth: 1,
     borderTopColor: 'rgba(255, 255, 255, 0.1)',
     shadowColor: '#000',
@@ -728,6 +823,61 @@ const styles = StyleSheet.create({
     color: '#000000',
     fontSize: 18,
     fontWeight: '700',
+  },
+  sectionHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginBottom: 12,
+  },
+  seeAllButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingVertical: 4,
+    paddingHorizontal: 8,
+  },
+  seeAllText: {
+    fontSize: 14,
+    color: '#00FFA3',
+    fontWeight: '600',
+    marginRight: 4,
+  },
+  reviewsPreview: {
+    backgroundColor: 'rgba(255, 255, 255, 0.05)',
+    padding: 16,
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: 'rgba(255, 255, 255, 0.1)',
+  },
+  reviewsPreviewText: {
+    fontSize: 16,
+    color: '#FFFFFF',
+    fontWeight: '600',
+    marginBottom: 4,
+  },
+  reviewsPreviewSubtext: {
+    fontSize: 14,
+    color: '#999',
+  },
+  noReviewsContainer: {
+    alignItems: 'center',
+    padding: 32,
+    backgroundColor: 'rgba(255, 255, 255, 0.05)',
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: 'rgba(255, 255, 255, 0.1)',
+  },
+  noReviewsText: {
+    fontSize: 18,
+    fontWeight: '600',
+    color: '#FFFFFF',
+    marginTop: 12,
+    marginBottom: 4,
+  },
+  noReviewsSubtext: {
+    fontSize: 14,
+    color: '#999',
+    textAlign: 'center',
   },
 });
 

@@ -8,6 +8,7 @@ import {
   Platform,
   TouchableOpacity,
   Animated,
+  ActivityIndicator,
 } from 'react-native';
 import LinearGradient from 'react-native-linear-gradient';
 import { useNavigation } from '@react-navigation/native';
@@ -23,6 +24,7 @@ import GradientButton from '../../components/GradientButton';
 import SocialLoginButtons from '../../components/SocialLoginButtons';
 import { signupSchema, validate } from '../../utils/validation';
 import { authService } from '../../services/authService';
+import { getAppConfig } from '../../services/appConfig';
 
 // FLAG IS ALSO SHOWING IN THE LEFT BOTTOM CORNER:
 // This typically happens because `react-native-country-picker-modal` renders a floating country flag icon in the bottom left (by default)
@@ -32,20 +34,7 @@ import { authService } from '../../services/authService';
 // To FIX the floating bottom flag, explicitly disable the extra floating flag button by adding `withFlagButton={false}` to your CountryPicker.
 // See the fix below in the CountryPicker props.
 
-const sports = [
-  { id: 'cricket', name: 'Cricket' },
-  { id: 'football', name: 'Football' },
-  { id: 'hockey', name: 'Hockey' },
-  { id: 'badminton', name: 'Badminton' },
-  { id: 'table_tennis', name: 'Table Tennis' },
-  { id: 'futsal', name: 'Futsal' },
-  { id: 'tennis', name: 'Tennis' },
-  { id: 'volleyball', name: 'Volleyball' },
-  { id: 'boxing', name: 'Boxing' },
-  { id: 'athletics', name: 'Athletics' },
-  { id: 'basketball', name: 'Basketball' },
-  { id: 'swimming', name: 'Swimming' },
-];
+// Sports will be loaded from app config
 
 const roles = [
   { label: 'Player', value: 'Player' },
@@ -122,22 +111,41 @@ const RegisterScreen = () => {
     flag: '🇺🇸',
   });
   const [showCountryPicker, setShowCountryPicker] = useState(false);
-  const [availableSports, setAvailableSports] = useState(sports);
+  const [availableSports, setAvailableSports] = useState([]);
+  const [loadingSports, setLoadingSports] = useState(true);
 
   const buttonScale = useRef(new Animated.Value(1)).current;
 
   useEffect(() => {
     const loadSports = async () => {
       try {
+        setLoadingSports(true);
+        const config = await getAppConfig();
+        // Convert config sports to format expected by component
+        const sportsList = config.sports.map(sport => ({
+          id: sport._id,
+          name: sport.name,
+        }));
+        setAvailableSports(sportsList);
+        
+        // Also check for stored selected interests
         const stored = await AsyncStorage.getItem('selectedInterests');
         if (stored) {
           const selectedIds = JSON.parse(stored);
-          setAvailableSports(
-            sports.filter(sport => selectedIds.includes(sport.id)),
+          // Filter to only include sports that exist in config
+          const validSelectedIds = selectedIds.filter(id => 
+            sportsList.some(s => s.id === id)
           );
+          if (validSelectedIds.length > 0) {
+            handleInputChange('favoriteSports', validSelectedIds);
+          }
         }
       } catch (error) {
         console.error('Error loading sports:', error);
+        // Fallback to empty array if config fails
+        setAvailableSports([]);
+      } finally {
+        setLoadingSports(false);
       }
     };
     loadSports();
@@ -409,8 +417,10 @@ const RegisterScreen = () => {
                       )}
                     </TouchableOpacity>
                   );
-                })}
-              </View>
+                })
+                  )}
+                </View>
+              )}
             </View>
 
             {loading ? (
@@ -675,6 +685,12 @@ const styles = StyleSheet.create({
   errorText: {
     color: '#FF3B30',
     fontSize: 12,
+  },
+  noSportsText: {
+    color: '#999',
+    fontSize: 14,
+    textAlign: 'center',
+    paddingVertical: 20,
   },
 });
 

@@ -8,7 +8,8 @@ import Toast from 'react-native-toast-message';
    BASE URL 
 ----------------------------------------------------- */
 const getBaseURL = () => {
-  return 'https://groundx-backend-production.up.railway.app/api';
+  // return 'https://groundx-backend-production.up.railway.app/api';
+  return "https://8157590b8333.ngrok-free.app/api"
 };
 
 const API_BASE_URL = getBaseURL();

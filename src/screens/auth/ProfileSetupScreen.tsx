@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import {
   View,
   Text,
@@ -13,8 +13,10 @@ import {
 } from 'react-native';
 import { useNavigation, useRoute } from '@react-navigation/native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import { Picker } from '@react-native-picker/picker';
 import { createPlayerProfile, createGroundOwnerProfile } from '../../api/profile';
 import { useAuth } from '../../context/AuthContext';
+import { getAppConfig, AppConfig } from '../../services/appConfig';
 
 /**
  * Profile Setup Screen - groundlyx
@@ -26,12 +28,16 @@ export default function ProfileSetupScreen() {
   const { refreshUser } = useAuth();
   const { role } = (route.params as any) || {};
   const [loading, setLoading] = useState(false);
+  const [appConfig, setAppConfig] = useState<AppConfig | null>(null);
+  const [loadingConfig, setLoadingConfig] = useState(true);
+  const [selectedState, setSelectedState] = useState<string>('');
 
   // Player form state
   const [playerData, setPlayerData] = useState({
     fullName: '',
     gender: 'Male' as 'Male' | 'Female' | 'Other',
     age: '',
+    state: '',
     city: '',
     phone: '',
     avatar: '',
@@ -46,6 +52,7 @@ export default function ProfileSetupScreen() {
     businessName: '',
     groundName: '',
     groundAddress: '',
+    state: '',
     city: '',
     location: { lat: 0, lng: 0 },
     images: [] as string[],
@@ -59,8 +66,31 @@ export default function ProfileSetupScreen() {
     },
   });
 
+  // Load app config on mount
+  useEffect(() => {
+    const loadConfig = async () => {
+      try {
+        const config = await getAppConfig();
+        setAppConfig(config);
+      } catch (error) {
+        console.error('Failed to load app config:', error);
+        Alert.alert('Error', 'Failed to load configuration. Please try again.');
+      } finally {
+        setLoadingConfig(false);
+      }
+    };
+    loadConfig();
+  }, []);
+
+  // Get cities for selected state
+  const getCitiesForState = (stateId: string) => {
+    if (!appConfig || !stateId) return [];
+    const state = appConfig.states.find((s) => s._id === stateId);
+    return state?.cities || [];
+  };
+
   const handlePlayerSubmit = async () => {
-    if (!playerData.fullName || !playerData.gender || !playerData.age || !playerData.city || !playerData.phone) {
+    if (!playerData.fullName || !playerData.gender || !playerData.age || !playerData.state || !playerData.city || !playerData.phone) {
       Alert.alert('Error', 'Please fill in all required fields');
       return;
     }
@@ -71,6 +101,7 @@ export default function ProfileSetupScreen() {
         fullName: playerData.fullName,
         gender: playerData.gender,
         age: parseInt(playerData.age),
+        state: playerData.state,
         city: playerData.city,
         phone: playerData.phone,
         avatar: playerData.avatar,
@@ -112,7 +143,7 @@ export default function ProfileSetupScreen() {
 
   const handleOwnerSubmit = async () => {
     if (!ownerData.ownerName || !ownerData.phone || !ownerData.cnic || !ownerData.businessName || 
-        !ownerData.groundName || !ownerData.groundAddress || !ownerData.city) {
+        !ownerData.groundName || !ownerData.groundAddress || !ownerData.state || !ownerData.city) {
       Alert.alert('Error', 'Please fill in all required fields');
       return;
     }
@@ -126,6 +157,7 @@ export default function ProfileSetupScreen() {
         businessName: ownerData.businessName,
         groundName: ownerData.groundName,
         groundAddress: ownerData.groundAddress,
+        state: ownerData.state,
         city: ownerData.city,
         location: ownerData.location,
         images: ownerData.images,
@@ -229,14 +261,48 @@ export default function ProfileSetupScreen() {
             </View>
 
             <View style={styles.inputContainer}>
+              <Text style={styles.label}>State *</Text>
+              {loadingConfig ? (
+                <ActivityIndicator size="small" color="#00FFA3" />
+              ) : (
+                <View style={styles.pickerContainer}>
+                  <Picker
+                    selectedValue={playerData.state}
+                    onValueChange={(value) => {
+                      setPlayerData({ ...playerData, state: value, city: '' });
+                    }}
+                    style={styles.picker}
+                    dropdownIconColor="#00FFA3"
+                  >
+                    <Picker.Item label="Select State" value="" />
+                    {appConfig?.states.map((state) => (
+                      <Picker.Item key={state._id} label={state.name} value={state._id} />
+                    ))}
+                  </Picker>
+                </View>
+              )}
+            </View>
+
+            <View style={styles.inputContainer}>
               <Text style={styles.label}>City *</Text>
-              <TextInput
-                style={styles.input}
-                placeholder="Enter your city"
-                placeholderTextColor="#666"
-                value={playerData.city}
-                onChangeText={(text) => setPlayerData({ ...playerData, city: text })}
-              />
+              {loadingConfig ? (
+                <ActivityIndicator size="small" color="#00FFA3" />
+              ) : (
+                <View style={styles.pickerContainer}>
+                  <Picker
+                    selectedValue={playerData.city}
+                    onValueChange={(value) => setPlayerData({ ...playerData, city: value })}
+                    style={styles.picker}
+                    dropdownIconColor="#00FFA3"
+                    enabled={!!playerData.state}
+                  >
+                    <Picker.Item label={playerData.state ? "Select City" : "Select State first"} value="" />
+                    {getCitiesForState(playerData.state).map((city) => (
+                      <Picker.Item key={city._id} label={city.name} value={city._id} />
+                    ))}
+                  </Picker>
+                </View>
+              )}
             </View>
 
             <View style={styles.inputContainer}>
@@ -356,14 +422,48 @@ export default function ProfileSetupScreen() {
           </View>
 
           <View style={styles.inputContainer}>
+            <Text style={styles.label}>State *</Text>
+            {loadingConfig ? (
+              <ActivityIndicator size="small" color="#00FFA3" />
+            ) : (
+              <View style={styles.pickerContainer}>
+                <Picker
+                  selectedValue={ownerData.state}
+                  onValueChange={(value) => {
+                    setOwnerData({ ...ownerData, state: value, city: '' });
+                  }}
+                  style={styles.picker}
+                  dropdownIconColor="#00FFA3"
+                >
+                  <Picker.Item label="Select State" value="" />
+                  {appConfig?.states.map((state) => (
+                    <Picker.Item key={state._id} label={state.name} value={state._id} />
+                  ))}
+                </Picker>
+              </View>
+            )}
+          </View>
+
+          <View style={styles.inputContainer}>
             <Text style={styles.label}>City *</Text>
-            <TextInput
-              style={styles.input}
-              placeholder="Enter city"
-              placeholderTextColor="#666"
-              value={ownerData.city}
-              onChangeText={(text) => setOwnerData({ ...ownerData, city: text })}
-            />
+            {loadingConfig ? (
+              <ActivityIndicator size="small" color="#00FFA3" />
+            ) : (
+              <View style={styles.pickerContainer}>
+                <Picker
+                  selectedValue={ownerData.city}
+                  onValueChange={(value) => setOwnerData({ ...ownerData, city: value })}
+                  style={styles.picker}
+                  dropdownIconColor="#00FFA3"
+                  enabled={!!ownerData.state}
+                >
+                  <Picker.Item label={ownerData.state ? "Select City" : "Select State first"} value="" />
+                  {getCitiesForState(ownerData.state).map((city) => (
+                    <Picker.Item key={city._id} label={city.name} value={city._id} />
+                  ))}
+                </Picker>
+              </View>
+            )}
           </View>
 
           <View style={styles.inputContainer}>
@@ -430,6 +530,18 @@ const styles = StyleSheet.create({
     padding: 16,
     fontSize: 16,
     color: '#fff',
+  },
+  pickerContainer: {
+    borderWidth: 1,
+    borderColor: 'rgba(0, 255, 127, 0.3)',
+    borderRadius: 12,
+    backgroundColor: 'rgba(0, 255, 127, 0.1)',
+    marginTop: 8,
+    overflow: 'hidden',
+  },
+  picker: {
+    color: '#fff',
+    height: 50,
   },
   textArea: {
     minHeight: 100,

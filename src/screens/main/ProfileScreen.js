@@ -5,7 +5,6 @@ import {
   StyleSheet,
   TouchableOpacity,
   ScrollView,
-  Image,
   ActivityIndicator,
   RefreshControl,
   Alert,
@@ -13,10 +12,10 @@ import {
 import LinearGradient from 'react-native-linear-gradient';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useAuth } from '../../context/AuthContext';
-import Ionicons from 'react-native-vector-icons/Ionicons';
 import Toast from 'react-native-toast-message';
 import api from '../../services/api';
-import AsyncStorage from '@react-native-async-storage/async-storage';
+import { ProfileHeaderCard } from '../../components/profile/ProfileHeaderCard';
+import { ProfileMenuItem } from '../../components/profile/ProfileMenuItem';
 
 const ProfileScreen = ({ navigation }) => {
   const { user, logout } = useAuth();
@@ -151,155 +150,94 @@ const ProfileScreen = ({ navigation }) => {
           }
         >
           {/* Header Section */}
-          <View style={styles.header}>
-            <View style={styles.headerContent}>
-              <View style={styles.avatarContainer}>
-                {user?.profileImage ? (
-                  <Image
-                    source={{ uri: user.profileImage }}
-                    style={styles.avatar}
-                  />
-                ) : (
-                  <View style={styles.avatarPlaceholder}>
-                    <Text style={styles.avatarText}>{getInitials()}</Text>
-                  </View>
-                )}
-                {user?.isVerified && (
-                  <View style={styles.verifiedBadge}>
-                    <Ionicons name="checkmark" size={16} color="#FFFFFF" />
-                  </View>
-                )}
-              </View>
-
-              <Text style={styles.name}>
-                {user?.fullName || user?.name || 'User'}
-              </Text>
-              <Text style={styles.memberSince}>{getMemberSince()}</Text>
-
-              {/* Stats Row - Removed listings and marketplace stats */}
-              <View style={styles.statsContainer}>
-                <View style={styles.statItem}>
-                  <Text style={styles.statValue}>0</Text>
-                  <Text style={styles.statLabel}>Credits</Text>
-                </View>
-              </View>
-            </View>
-          </View>
+          <ProfileHeaderCard
+            user={user}
+            onEditPress={() => navigation.navigate('EditProfile')}
+            getInitials={getInitials}
+            getMemberSince={getMemberSince}
+          />
 
           {/* Menu Items */}
           <View style={styles.menu}>
-            <TouchableOpacity
-              style={styles.menuItem}
-              onPress={() => navigation.navigate('EditProfile')}
-            >
-              <Ionicons name="person-outline" size={24} color="#00FFA3" />
-              <Text style={styles.menuText}>Edit Profile</Text>
-              <Ionicons name="chevron-forward" size={20} color="#666" />
-            </TouchableOpacity>
-
-            <TouchableOpacity
-              style={styles.menuItem}
-              onPress={() => navigation.navigate('Reviews')}
-            >
-              <Ionicons name="star-outline" size={24} color="#00FFA3" />
-              <Text style={styles.menuText}>Reviews</Text>
-              <Ionicons name="chevron-forward" size={20} color="#666" />
-            </TouchableOpacity>
-
-            <TouchableOpacity
-              style={styles.menuItem}
-              onPress={() => navigation.navigate('MyCredits')}
-            >
-              <Ionicons name="card-outline" size={24} color="#00FFA3" />
-              <Text style={styles.menuText}>My Credits</Text>
-              <Ionicons name="chevron-forward" size={20} color="#666" />
-            </TouchableOpacity>
-
-            <TouchableOpacity
-              style={styles.menuItem}
-              onPress={() => navigation.navigate('Packages')}
-            >
-              <Ionicons name="cube-outline" size={24} color="#00FFA3" />
-              <Text style={styles.menuText}>Buy Packages</Text>
-              <Ionicons name="chevron-forward" size={20} color="#666" />
-            </TouchableOpacity>
-
-            <TouchableOpacity
-              style={styles.menuItem}
-              onPress={() => navigation.navigate('GroundsList')}
-            >
-              <Ionicons name="football-outline" size={24} color="#00FFA3" />
-              <Text style={styles.menuText}>Browse Grounds</Text>
-              <Ionicons name="chevron-forward" size={20} color="#666" />
-            </TouchableOpacity>
-            {user?.role === 'ground_owner' ? (
-              <>
-                <TouchableOpacity
-                  style={styles.menuItem}
-                  onPress={() => navigation.navigate('OwnerDashboard')}
-                >
-                  <Ionicons name="business-outline" size={24} color="#00FFA3" />
-                  <Text style={styles.menuText}>Owner Dashboard</Text>
-                  <Ionicons name="chevron-forward" size={20} color="#666" />
-                </TouchableOpacity>
-                <TouchableOpacity
-                  style={styles.menuItem}
-                  onPress={() => navigation.navigate('OwnerGrounds')}
-                >
-                  <Ionicons name="football-outline" size={24} color="#00FFA3" />
-                  <Text style={styles.menuText}>Manage Grounds</Text>
-                  <Ionicons name="chevron-forward" size={20} color="#666" />
-                </TouchableOpacity>
-                <TouchableOpacity
-                  style={styles.menuItem}
-                  onPress={() => navigation.navigate('CreateGround')}
-                >
-                  <Ionicons name="add-circle-outline" size={24} color="#00FFA3" />
-                  <Text style={styles.menuText}>Add New Ground</Text>
-                  <Ionicons name="chevron-forward" size={20} color="#666" />
-                </TouchableOpacity>
-              </>
-            ) : (
-              <>
-                <TouchableOpacity
-                  style={styles.menuItem}
-                  onPress={() => navigation.navigate('MyBookings')}
-                >
-                  <Ionicons name="calendar-outline" size={24} color="#00FFA3" />
-                  <Text style={styles.menuText}>My Bookings</Text>
-                  <Ionicons name="chevron-forward" size={20} color="#666" />
-                </TouchableOpacity>
-              </>
+            {/* Favorites - Player only */}
+            {user?.role !== 'ground_owner' && (
+              <ProfileMenuItem
+                icon="heart-outline"
+                label="Favorites"
+                onPress={() => navigation.navigate('MyFavorites')}
+              />
             )}
-            <TouchableOpacity
-              style={styles.menuItem}
+
+            {/* Reviews - Different for Player vs Owner */}
+            {user?.role === 'ground_owner' ? (
+              <ProfileMenuItem
+                icon="star-outline"
+                label="Reviews"
+                onPress={() => navigation.navigate('OwnerReviews')}
+              />
+            ) : (
+              <ProfileMenuItem
+                icon="star-outline"
+                label="Reviews"
+                onPress={() => navigation.navigate('UserReviews')}
+              />
+            )}
+
+            {/* Player-only menu items */}
+            {user?.role !== 'ground_owner' && (
+              <ProfileMenuItem
+                icon="construct-outline"
+                label="Build New Ground"
+                  onPress={() => navigation.navigate('BuildNewGroundFlow')}
+              />
+            )}
+
+            {/* Settings */}
+            <ProfileMenuItem
+              icon="settings-outline"
+              label="Settings"
               onPress={() => navigation.navigate('AppSettings')}
-            >
-              <Ionicons name="settings-outline" size={24} color="#00FFA3" />
-              <Text style={styles.menuText}>Settings</Text>
-              <Ionicons name="chevron-forward" size={20} color="#666" />
-            </TouchableOpacity>
+            />
 
-            <TouchableOpacity
-              style={[styles.logoutButton, loading && styles.logoutButtonDisabled]}
-              onPress={handleLogout}
-              disabled={loading}
-              activeOpacity={0.7}
-            >
-              {loading ? (
-                <ActivityIndicator color="#FF3B30" size="small" />
-              ) : (
-              <Text style={styles.logoutText}>Logouts</Text>
-              )}
-            </TouchableOpacity>
+            {/* Feedback */}
+            <ProfileMenuItem
+              icon="star-outline"
+              label="Rate App"
+              onPress={() => navigation.navigate('Feedback')}
+            />
 
-            <TouchableOpacity
-              style={styles.deleteAccountButton}
-              onPress={handleDeleteAccount}
-            >
-              <Ionicons name="trash-outline" size={20} color="#FF3B30" />
-              <Text style={styles.deleteAccountText}>Delete Account</Text>
-            </TouchableOpacity>
+            {/* Help/Feedback */}
+            <ProfileMenuItem
+              icon="help-circle-outline"
+              label="Help / Feedback"
+              onPress={() => navigation.navigate('HelpFeedback')}
+            />
+
+            {/* Logout and Delete with spacing */}
+            <View style={styles.logoutDeleteWrapper}>
+              <TouchableOpacity
+                style={[styles.logoutButton, loading && styles.logoutButtonDisabled]}
+                onPress={handleLogout}
+                disabled={loading}
+                activeOpacity={0.7}
+              >
+                {loading ? (
+                  <ActivityIndicator color="#FF3B30" size="small" />
+                ) : (
+                  <Text style={styles.logoutText}>Logout</Text>
+                )}
+              </TouchableOpacity>
+
+              <View style={{ height: 12 }} />
+
+              <ProfileMenuItem
+                icon="trash-outline"
+                label="Delete Account"
+                onPress={handleDeleteAccount}
+                variant="danger"
+                showArrow={false}
+              />
+            </View>
           </View>
         </ScrollView>
       </SafeAreaView>
@@ -326,94 +264,6 @@ const styles = StyleSheet.create({
   editButton: {
     padding: 8,
     marginLeft: 12,
-  },
-  header: {
-    paddingTop: 20,
-    paddingBottom: 32,
-    paddingHorizontal: 20,
-    backgroundColor: 'rgba(0, 0, 0, 0.3)',
-  },
-  headerContent: {
-    alignItems: 'center',
-  },
-  avatarContainer: {
-    position: 'relative',
-    marginBottom: 16,
-  },
-  avatar: {
-    width: 120,
-    height: 120,
-    borderRadius: 60,
-    borderWidth: 3,
-    borderColor: '#00FFA3',
-  },
-  avatarPlaceholder: {
-    width: 120,
-    height: 120,
-    borderRadius: 60,
-    backgroundColor: '#00FFA3',
-    justifyContent: 'center',
-    alignItems: 'center',
-    borderWidth: 3,
-    borderColor: '#00FFA3',
-  },
-  avatarText: {
-    fontSize: 48,
-    fontWeight: 'bold',
-    color: '#0D0D0D',
-  },
-  verifiedBadge: {
-    position: 'absolute',
-    bottom: 0,
-    right: 0,
-    width: 36,
-    height: 36,
-    borderRadius: 18,
-    backgroundColor: '#00FFA3',
-    justifyContent: 'center',
-    alignItems: 'center',
-    borderWidth: 3,
-    borderColor: '#000000',
-  },
-  name: {
-    fontSize: 28,
-    fontWeight: 'bold',
-    color: '#FFFFFF',
-    marginBottom: 4,
-  },
-  memberSince: {
-    fontSize: 14,
-    color: '#999',
-    marginBottom: 24,
-  },
-  statsContainer: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    width: '100%',
-    paddingVertical: 16,
-    borderTopWidth: 1,
-    borderBottomWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.1)',
-  },
-  statItem: {
-    flex: 1,
-    alignItems: 'center',
-  },
-  statValue: {
-    fontSize: 24,
-    fontWeight: 'bold',
-    color: '#00FFA3',
-    marginBottom: 4,
-  },
-  statLabel: {
-    fontSize: 12,
-    color: '#999',
-  },
-  statDivider: {
-    width: 1,
-    height: 40,
-    backgroundColor: 'rgba(255, 255, 255, 0.1)',
   },
   tabsContainer: {
     flexDirection: 'row',
@@ -532,21 +382,9 @@ const styles = StyleSheet.create({
     padding: 20,
     paddingTop: 0,
   },
-  menuItem: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: 'rgba(255, 255, 255, 0.05)',
-    borderRadius: 12,
-    padding: 16,
-    marginBottom: 12,
-    borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.1)',
-  },
-  menuText: {
-    flex: 1,
-    fontSize: 16,
-    color: '#FFFFFF',
-    marginLeft: 16,
+  logoutDeleteWrapper: {
+    marginTop: 10,
+    marginBottom: 10,
   },
   logoutButton: {
     backgroundColor: 'rgba(255, 59, 48, 0.2)',
@@ -554,7 +392,7 @@ const styles = StyleSheet.create({
     padding: 16,
     alignItems: 'center',
     justifyContent: 'center',
-    marginTop: 8,
+    marginTop: 4,
     borderWidth: 1,
     borderColor: 'rgba(255, 59, 48, 0.5)',
     minHeight: 50,

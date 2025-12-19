@@ -1,3 +1,5 @@
+// Booking Instructions & Info Section
+
 // path: SportsHub/src/screens/main/BookingFlowScreen.tsx
 import React, { useState, useEffect } from 'react';
 import {
@@ -8,6 +10,7 @@ import {
   TouchableOpacity,
   ActivityIndicator,
   Image,
+  Modal,
 } from 'react-native';
 import LinearGradient from 'react-native-linear-gradient';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -66,6 +69,8 @@ export default function BookingFlowScreen({
   const [paymentMethod, setPaymentMethod] = useState<'jazzcash' | 'easypaisa' | 'card' | 'cash'>('jazzcash');
   const [calculatedPrice, setCalculatedPrice] = useState<number | null>(slotPrice || null);
   const [slotPriceBreakdown, setSlotPriceBreakdown] = useState<any>(priceBreakdown || null);
+  const [transaction, setTransaction] = useState<any>(null);
+  const [showProofModal, setShowProofModal] = useState(false);
 
   useEffect(() => {
     // If bookingId is provided, load the booking first
@@ -163,6 +168,11 @@ export default function BookingFlowScreen({
         // Set payment method if available
         if (bookingData.paymentMethod) {
           setPaymentMethod(bookingData.paymentMethod);
+        }
+        
+        // Set transaction if available
+        if (bookingData.transaction) {
+          setTransaction(bookingData.transaction);
         }
         
         // Skip confirm step, go directly to payment
@@ -274,26 +284,95 @@ export default function BookingFlowScreen({
       return;
     }
 
+    // If online payment method selected, require payment proof
+    if (paymentMethod !== 'cash' && !paymentProof) {
+      Toast.show({
+        type: 'error',
+        text1: 'Payment Proof Required',
+        text2: 'Please upload payment proof for online payment methods',
+      });
+      return;
+    }
+
     // Ensure groundId is a string
     const groundIdString = typeof groundId === 'string' ? groundId : String(groundId);
 
     try {
       setLoading(true);
+      
+      // Step 1: Create booking
       const response = await bookingsAPI.createBooking({
         groundId: groundIdString,
         date,
         startTime,
         endTime,
+        paymentMethod,
       });
-      // CLEAR: removed - console.log('response',response)
+      
       if (response.success) {
         setBooking(response.data.booking);
-        setStep('payment');
-        Toast.show({
-          type: 'success',
-          text1: 'Booking Created',
-          text2: 'Please upload payment proof',
-        });
+        if (response.data.transaction) {
+          setTransaction(response.data.transaction);
+        }
+        
+        // Step 2: If online payment and proof provided, upload proof
+        if (paymentMethod !== 'cash' && paymentProof && response.data.booking) {
+          try {
+            // Upload file to S3 first using upload service
+            const uploadService = require('../../services/uploadService').default;
+            let proofUrl: string;
+            let proofKey: string;
+
+            const assets = paymentProofAsset ? [paymentProofAsset] : null;
+            const uploadResult = await uploadService.uploadImages([paymentProof], 'proofs', assets);
+            
+            if (uploadResult.success && uploadResult.data && uploadResult.data.length > 0) {
+              proofUrl = uploadResult.data[0].url;
+              proofKey = uploadResult.data[0].key;
+            } else {
+              throw new Error(uploadResult.message || 'Upload failed');
+            }
+
+            // Upload proof to booking
+            const proofResponse = await bookingsAPI.uploadProof(response.data.booking._id, {
+              paymentProof: proofUrl,
+              paymentProofKey: proofKey,
+              paymentMethod,
+            });
+
+            if (proofResponse.success) {
+              Toast.show({
+                type: 'success',
+                text1: 'Booking Created',
+                text2: 'Payment proof uploaded. Waiting for admin approval',
+              });
+              navigation.navigate('MyBookings');
+            } else {
+              Toast.show({
+                type: 'warning',
+                text1: 'Booking Created',
+                text2: 'Payment proof upload failed. Please upload it later.',
+              });
+              navigation.navigate('MyBookings');
+            }
+          } catch (uploadError: any) {
+            console.error('Payment proof upload error:', uploadError);
+            Toast.show({
+              type: 'warning',
+              text1: 'Booking Created',
+              text2: 'Payment proof upload failed. Please upload it later.',
+            });
+            navigation.navigate('MyBookings');
+          }
+        } else {
+          // Cash payment - no proof needed
+          Toast.show({
+            type: 'success',
+            text1: 'Booking Created',
+            text2: 'Pay at venue on arrival',
+          });
+          navigation.navigate('MyBookings');
+        }
       } else {
         Toast.show({
           type: 'error',
@@ -457,7 +536,7 @@ export default function BookingFlowScreen({
       return calculatedPrice;
     }
     // Last resort: simple calculation (should not happen if backend is working)
-    if (!ground) return 0;
+    if (!ground || !endTime || !startTime) return 0;
     const hours = parseInt(endTime.split(':')[0]) - parseInt(startTime.split(':')[0]);
     return ground.pricing.basePrice * hours;
   };
@@ -509,11 +588,11 @@ export default function BookingFlowScreen({
                       {new Date(date).toLocaleDateString()}
                     </Text>
                   )}
-                  {startTime && endTime && (
+                  {startTime && endTime ? (
                     <Text style={styles.sectionSubtext}>
                       {formatTimeRange12Hour(startTime, endTime)}
                     </Text>
-                  )}
+                  ) : null}
                 </View>
 
                 <View style={styles.section}>
@@ -552,12 +631,14 @@ export default function BookingFlowScreen({
                           PKR {ground.pricing.basePrice}/hour
                         </Text>
                       </View>
-                      <View style={styles.priceRow}>
-                        <Text style={styles.priceLabel}>Duration:</Text>
-                        <Text style={styles.priceValue}>
-                          {parseInt(endTime.split(':')[0]) - parseInt(startTime.split(':')[0])} hours
-                        </Text>
-                      </View>
+                      {endTime && startTime && (
+                        <View style={styles.priceRow}>
+                          <Text style={styles.priceLabel}>Duration:</Text>
+                          <Text style={styles.priceValue}>
+                            {parseInt(endTime.split(':')[0]) - parseInt(startTime.split(':')[0])} hours
+                          </Text>
+                        </View>
+                      )}
                     </>
                   )}
                   <View style={[styles.priceRow, styles.totalRow]}>
@@ -565,6 +646,81 @@ export default function BookingFlowScreen({
                     <Text style={styles.totalValue}>PKR {calculateTotal().toFixed(0)}</Text>
                   </View>
                 </View>
+
+                {/* Payment Method Selection */}
+                <View style={styles.section}>
+                  <Text style={styles.sectionTitle}>Payment Method</Text>
+                  <View style={styles.paymentMethods}>
+                    {[
+                      { value: 'jazzcash', label: 'JazzCash' },
+                      { value: 'easypaisa', label: 'EasyPaisa' },
+                      { value: 'card', label: 'Card' },
+                      { value: 'cash', label: 'Pay at Venue' },
+                    ].map((method) => (
+                      <TouchableOpacity
+                        key={method.value}
+                        style={[
+                          styles.paymentMethodButton,
+                          paymentMethod === method.value && styles.paymentMethodButtonSelected,
+                        ]}
+                        onPress={() => {
+                          setPaymentMethod(method.value as any);
+                          // Clear payment proof if switching to cash
+                          if (method.value === 'cash') {
+                            setPaymentProof(null);
+                            setPaymentProofAsset(null);
+                          }
+                        }}
+                      >
+                        <Text
+                          style={[
+                            styles.paymentMethodText,
+                            paymentMethod === method.value && styles.paymentMethodTextSelected,
+                          ]}
+                        >
+                          {method.label}
+                        </Text>
+                      </TouchableOpacity>
+                    ))}
+                  </View>
+                </View>
+
+                {/* Payment Proof Upload - Only show for online payment methods */}
+                {paymentMethod !== 'cash' && (
+                  <View style={styles.section}>
+                    <Text style={styles.sectionTitle}>Payment Proof</Text>
+                    <TouchableOpacity
+                      style={styles.imagePickerButton}
+                      onPress={handleImagePicker}
+                    >
+                      {paymentProof ? (
+                        <Image source={{ uri: paymentProof }} style={styles.proofImage} />
+                      ) : (
+                        <View style={styles.imagePickerPlaceholder}>
+                          <Icon name="camera-outline" size={48} color="#666" />
+                          <Text style={styles.imagePickerText}>Tap to select payment proof image</Text>
+                        </View>
+                      )}
+                    </TouchableOpacity>
+                    <Text style={[styles.infoText, { marginTop: 8 }]}>
+                      Please upload a screenshot or photo of your payment transaction.
+                      Your booking will be confirmed after admin approval.
+                    </Text>
+                  </View>
+                )}
+
+                {/* BEGIN: Custom Info Section per prompt */}
+                <View style={[styles.section, { marginTop: 12, backgroundColor: 'rgba(0,0,0,0.22)', borderRadius: 10, padding: 14 }]}>
+                  <Text style={styles.sectionTitle}>Important Information</Text>
+                  <Text style={styles.sectionText}>• Arrive 10 minutes early</Text>
+                  <Text style={styles.sectionText}>• Proper attire</Text>
+                  <Text style={styles.sectionText}>• Cancellation policy (6 hours)</Text>
+                  <Text style={[styles.sectionSubtext, { marginTop: 10 }]}>
+                    Contact us if you need to reschedule your booking
+                  </Text>
+                </View>
+                {/* END: Custom Info Section */}
+
               </>
             )}
           </View>
@@ -579,7 +735,11 @@ export default function BookingFlowScreen({
             {loading ? (
               <ActivityIndicator color="#fff" />
             ) : (
-              <Text style={styles.buttonText}>Confirm Booking</Text>
+              <Text style={styles.buttonText}>
+                {paymentMethod !== 'cash' && !paymentProof 
+                  ? 'Upload Proof & Confirm' 
+                  : 'Confirm Booking'}
+              </Text>
             )}
           </TouchableOpacity>
         </View>
@@ -587,6 +747,45 @@ export default function BookingFlowScreen({
       </LinearGradient>
     );
   }
+
+  // Helper function to format payment method display name
+  const getPaymentMethodDisplay = (method: string) => {
+    const methodMap: { [key: string]: string } = {
+      'cash': 'Pay at Venue',
+      'jazzcash': 'JazzCash',
+      'easypaisa': 'EasyPaisa',
+      'card': 'Card',
+    };
+    return methodMap[method] || method;
+  };
+
+  // Helper function to get payment status
+  const getPaymentStatus = () => {
+    if (!transaction && !booking) return 'Pending';
+    const txStatus = transaction?.status || booking?.paymentStatus;
+    if (txStatus === 'received' || txStatus === 'paid') return 'Paid';
+    if (transaction?.paymentProof || booking?.paymentProof) return 'Verification Pending';
+    return 'Pending';
+  };
+
+  // Check if payment proof should be shown
+  const shouldShowPaymentProofUpload = () => {
+    if (paymentMethod === 'cash') return false;
+    const status = getPaymentStatus();
+    if (status === 'Paid') return false;
+    if (status === 'Verification Pending') return false;
+    return true;
+  };
+
+  // Check if payment proof exists
+  const hasPaymentProof = () => {
+    return !!(transaction?.paymentProof || booking?.paymentProof);
+  };
+
+  // Get payment proof URL
+  const getPaymentProofUrl = () => {
+    return transaction?.paymentProof || booking?.paymentProof || null;
+  };
 
   return (
     <LinearGradient colors={['#000000', '#0d0d3a', '#1a1a2e']} style={styles.container}>
@@ -606,76 +805,135 @@ export default function BookingFlowScreen({
           >
             <Icon name="arrow-back" size={24} color="#FFFFFF" />
           </TouchableOpacity>
-          <Text style={styles.headerTitle}>Upload Payment Proof</Text>
+          <Text style={styles.headerTitle}>Payment Details</Text>
           <View style={styles.backButton} />
         </View>
         <ScrollView style={styles.scrollView}>
         <View style={styles.content}>
 
+          {/* Payment Status Display */}
           <View style={styles.section}>
             <Text style={styles.sectionTitle}>Payment Method</Text>
-            <View style={styles.paymentMethods}>
-              {['jazzcash', 'easypaisa', 'card', 'cash'].map((method) => (
-                <TouchableOpacity
-                  key={method}
-                  style={[
-                    styles.paymentMethodButton,
-                    paymentMethod === method && styles.paymentMethodButtonSelected,
-                  ]}
-                  onPress={() => setPaymentMethod(method as any)}
-                >
-                  <Text
-                    style={[
-                      styles.paymentMethodText,
-                      paymentMethod === method && styles.paymentMethodTextSelected,
-                    ]}
-                  >
-                    {method.charAt(0).toUpperCase() + method.slice(1)}
-                  </Text>
-                </TouchableOpacity>
-              ))}
+            <Text style={styles.sectionText}>{getPaymentMethodDisplay(paymentMethod)}</Text>
+          </View>
+
+          <View style={styles.section}>
+            <Text style={styles.sectionTitle}>Payment Status</Text>
+            <Text style={[styles.sectionText, { 
+              color: getPaymentStatus() === 'Paid' ? '#00FFA3' : 
+                     getPaymentStatus() === 'Verification Pending' ? '#FFA500' : '#FFFFFF' 
+            }]}>
+              {getPaymentStatus()}
+            </Text>
+            {getPaymentStatus() === 'Paid' && transaction?._id && (
+              <Text style={styles.sectionSubtext}>
+                Transaction ID: {transaction._id.toString().slice(-8).toUpperCase()}
+              </Text>
+            )}
+          </View>
+
+          {/* View Payment Proof Button */}
+          {hasPaymentProof() && (
+            <View style={styles.section}>
+              <TouchableOpacity
+                style={[styles.button, { marginTop: 8 }]}
+                onPress={() => {
+                  setShowProofModal(true);
+                }}
+              >
+                <Icon name="eye-outline" size={20} color="#000" style={{ marginRight: 8 }} />
+                <Text style={styles.buttonText}>View Payment Proof</Text>
+              </TouchableOpacity>
             </View>
-          </View>
+          )}
 
-          <View style={styles.section}>
-            <Text style={styles.sectionTitle}>Payment Proof</Text>
-            <TouchableOpacity
-              style={styles.imagePickerButton}
-              onPress={handleImagePicker}
-            >
-              {paymentProof ? (
-                <Image source={{ uri: paymentProof }} style={styles.proofImage} />
-              ) : (
-                <View style={styles.imagePickerPlaceholder}>
-                  <Icon name="camera-outline" size={48} color="#666" />
-                  <Text style={styles.imagePickerText}>Tap to select image</Text>
-                </View>
-              )}
-            </TouchableOpacity>
-          </View>
+          {/* Payment Proof Upload Section - Only show if needed */}
+          {shouldShowPaymentProofUpload() && (
+            <>
+              <View style={styles.section}>
+                <Text style={styles.sectionTitle}>Payment Proof</Text>
+                <TouchableOpacity
+                  style={styles.imagePickerButton}
+                  onPress={handleImagePicker}
+                >
+                  {paymentProof ? (
+                    <Image source={{ uri: paymentProof }} style={styles.proofImage} />
+                  ) : (
+                    <View style={styles.imagePickerPlaceholder}>
+                      <Icon name="camera-outline" size={48} color="#666" />
+                      <Text style={styles.imagePickerText}>Tap to select image</Text>
+                    </View>
+                  )}
+                </TouchableOpacity>
+              </View>
 
-          <View style={styles.section}>
-            <Text style={styles.infoText}>
-              Please upload a screenshot or photo of your payment transaction.
-              Your booking will be confirmed after admin approval.
+              <View style={styles.section}>
+                <Text style={styles.infoText}>
+                  Please upload a screenshot or photo of your payment transaction.
+                  Your booking will be confirmed after admin approval.
+                </Text>
+              </View>
+            </>
+          )}
+
+          {/* Important Information Section */}
+          <View style={[styles.section, { marginTop: 12, backgroundColor: 'rgba(0,0,0,0.22)', borderRadius: 10, padding: 14 }]}>
+            <Text style={styles.sectionTitle}>Important Information</Text>
+            <Text style={styles.sectionText}>• Arrive 10 minutes early</Text>
+            <Text style={styles.sectionText}>• Proper attire</Text>
+            <Text style={styles.sectionText}>• Cancellation policy (6 hours)</Text>
+            <Text style={[styles.sectionSubtext, { marginTop: 10 }]}>
+              Contact us if you need to reschedule your booking
             </Text>
           </View>
         </View>
       </ScrollView>
 
-      <View style={styles.footer}>
-        <TouchableOpacity
-          style={[styles.button, (!paymentProof || loading) && styles.buttonDisabled]}
-          disabled={!paymentProof || loading}
-          onPress={handleUploadProof}
-        >
-          {loading ? (
-            <ActivityIndicator color="#fff" />
-          ) : (
-            <Text style={styles.buttonText}>Upload & Submit</Text>
-          )}
-        </TouchableOpacity>
-      </View>
+      {/* Upload Button - Only show if payment proof upload is needed */}
+      {shouldShowPaymentProofUpload() && (
+        <View style={styles.footer}>
+          <TouchableOpacity
+            style={[styles.button, (!paymentProof || loading) && styles.buttonDisabled]}
+            disabled={!paymentProof || loading}
+            onPress={handleUploadProof}
+          >
+            {loading ? (
+              <ActivityIndicator color="#fff" />
+            ) : (
+              <Text style={styles.buttonText}>Upload & Submit</Text>
+            )}
+          </TouchableOpacity>
+        </View>
+      )}
+      
+      {/* Payment Proof Modal */}
+      <Modal
+        visible={showProofModal}
+        transparent={true}
+        animationType="fade"
+        onRequestClose={() => setShowProofModal(false)}
+      >
+        <View style={styles.modalOverlay}>
+          <View style={styles.modalContent}>
+            <View style={styles.modalHeader}>
+              <Text style={styles.modalTitle}>Payment Proof</Text>
+              <TouchableOpacity
+                onPress={() => setShowProofModal(false)}
+                style={styles.modalCloseButton}
+              >
+                <Icon name="close" size={24} color="#FFFFFF" />
+              </TouchableOpacity>
+            </View>
+            {getPaymentProofUrl() && (
+              <Image
+                source={{ uri: getPaymentProofUrl()! }}
+                style={styles.modalImage}
+                resizeMode="contain"
+              />
+            )}
+          </View>
+        </View>
+      </Modal>
       </SafeAreaView>
     </LinearGradient>
   );
@@ -833,9 +1091,9 @@ const styles = StyleSheet.create({
   },
   footer: {
     padding: 16,
-    backgroundColor: 'rgba(255, 255, 255, 0.05)',
-    borderTopWidth: 1,
-    borderTopColor: 'rgba(255, 255, 255, 0.1)',
+    backgroundColor: "transparent",
+    // borderTopWidth: 1,
+    // borderTopColor: 'rgba(255, 255, 255, 0.1)',
   },
   button: {
     backgroundColor: '#00FFA3',
@@ -861,5 +1119,37 @@ const styles = StyleSheet.create({
     fontSize: 16,
     marginTop: 16,
   },
+  modalOverlay: {
+    flex: 1,
+    backgroundColor: 'rgba(0, 0, 0, 0.9)',
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  modalContent: {
+    width: '90%',
+    maxHeight: '90%',
+    backgroundColor: '#1a1a2e',
+    borderRadius: 12,
+    overflow: 'hidden',
+  },
+  modalHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    padding: 16,
+    borderBottomWidth: 1,
+    borderBottomColor: 'rgba(255, 255, 255, 0.1)',
+  },
+  modalTitle: {
+    fontSize: 18,
+    fontWeight: 'bold',
+    color: '#FFFFFF',
+  },
+  modalCloseButton: {
+    padding: 4,
+  },
+  modalImage: {
+    width: '100%',
+    height: 400,
+  },
 });
-

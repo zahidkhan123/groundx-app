@@ -160,6 +160,22 @@ export default function MyBookingsScreen({ navigation }: MyBookingsScreenProps) 
           <Text style={styles.cancelButtonText}>Cancel Booking</Text>
         </TouchableOpacity>
       )}
+      {item.status === 'completed' && item.attended && (
+        <TouchableOpacity
+          style={[styles.actionButton, styles.reviewButton]}
+          onPress={() => navigation.navigate('BookingDetail', { bookingId: item._id })}
+        >
+          <Icon name="star" size={16} color="#FFD700" style={{ marginRight: 8 }} />
+          <Text style={styles.reviewButtonText}>Write Review</Text>
+        </TouchableOpacity>
+      )}
+      {item.status === 'completed' && !item.attended && (
+        <View style={styles.infoBox}>
+          <Text style={styles.infoText}>
+            Waiting for owner to mark as attended
+          </Text>
+        </View>
+      )}
     </TouchableOpacity>
   );
 
@@ -383,6 +399,32 @@ const styles = StyleSheet.create({
     color: '#F44336',
     fontSize: 14,
     fontWeight: '600',
+  },
+  reviewButton: {
+    backgroundColor: 'rgba(255, 215, 0, 0.1)',
+    borderWidth: 1,
+    borderColor: '#FFD700',
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  reviewButtonText: {
+    color: '#FFD700',
+    fontSize: 14,
+    fontWeight: '600',
+  },
+  infoBox: {
+    backgroundColor: 'rgba(255, 255, 255, 0.05)',
+    padding: 12,
+    borderRadius: 8,
+    borderWidth: 1,
+    borderColor: 'rgba(255, 255, 255, 0.1)',
+    marginTop: 8,
+  },
+  infoText: {
+    color: '#999',
+    fontSize: 12,
+    textAlign: 'center',
   },
   emptyContainer: {
     flex: 1,

@@ -98,11 +98,10 @@ export const FeaturedBanners: React.FC = () => {
               ? `${banner.ground.location.city || ''}, ${banner.ground.location.country || ''}`
               : '';
 
-          // Mock rating if not provided
-          const rating =
-            typeof banner.ground?.rating === 'number'
-              ? banner.ground.rating
-              : 4.5;
+          // Get dynamic rating from ground data
+          const averageRating = banner.ground?.averageRating ?? 0;
+          const totalReviews = banner.ground?.totalReviews ?? 0;
+          const hasReviews = totalReviews > 0;
 
           // Only show availability if ground is present
           const showAvailability = !!banner.ground;
@@ -132,11 +131,17 @@ export const FeaturedBanners: React.FC = () => {
                   <Text style={styles.badgeText}>Featured</Text>
                 </View>
 
-                {/* Rating badge (top-left) */}
-                <View style={styles.ratingBadge}>
-                  <Icon name="star" size={12} color="#FFD700" />
-                  <Text style={styles.ratingText}>{rating}</Text>
-                </View>
+                {/* Rating badge or New badge (top-left) */}
+                {hasReviews ? (
+                  <View style={styles.ratingBadge}>
+                    <Icon name="star" size={12} color="#FFD700" />
+                    <Text style={styles.ratingText}>{averageRating.toFixed(1)}</Text>
+                  </View>
+                ) : (
+                  <View style={styles.newBadge}>
+                    <Text style={styles.newBadgeText}>New</Text>
+                  </View>
+                )}
 
                 {/* Availability Badge (bottom-left) */}
                 {showAvailability && (
@@ -266,6 +271,21 @@ const styles = StyleSheet.create({
     fontWeight: '600',
     color: '#FFFFFF',
     marginLeft: 4,
+  },
+  newBadge: {
+    position: 'absolute',
+    top: 8,
+    left: 8,
+    backgroundColor: 'rgba(0, 255, 163, 0.9)',
+    paddingHorizontal: 8,
+    paddingVertical: 4,
+    borderRadius: 12,
+    zIndex: 2,
+  },
+  newBadgeText: {
+    fontSize: 10,
+    fontWeight: '700',
+    color: '#000000',
   },
   availabilityBadge: {
     position: 'absolute',

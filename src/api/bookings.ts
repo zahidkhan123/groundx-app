@@ -22,6 +22,7 @@ export interface Booking {
   };
   createdAt: string;
   updatedAt: string;
+  attended?: boolean;
   ground?: any;
   user?: any;
 }
@@ -31,6 +32,7 @@ export interface CreateBookingData {
   date: string; // ISO date string
   startTime: string; // HH:mm format
   endTime: string; // HH:mm format
+  paymentMethod?: 'jazzcash' | 'easypaisa' | 'card' | 'cash';
 }
 
 export interface UploadProofData {
@@ -78,6 +80,12 @@ export const bookingsAPI = {
   // Complete booking (owner only)
   completeBooking: async (id: string) => {
     const response = await api.patch(`/bookings/${id}/complete`);
+    return response.data;
+  },
+
+  // Mark booking as attended (owner only)
+  markAsAttended: async (id: string) => {
+    const response = await api.patch(`/bookings/${id}/attended`);
     return response.data;
   },
 

@@ -51,6 +51,8 @@ export interface Ground {
   cancellationPolicy: 'flexible' | 'moderate' | 'strict';
   status: 'draft' | 'pending' | 'approved' | 'rejected';
   ownerId: string;
+  averageRating?: number;
+  totalReviews?: number;
   createdAt: string;
   updatedAt: string;
 }
@@ -62,6 +64,7 @@ export interface GroundFilters {
   maxPrice?: number;
   page?: number;
   limit?: number;
+  search?: string;
 }
 
 export interface CreateGroundData {
@@ -111,6 +114,8 @@ export interface CreateGroundData {
   facilities?: string[];
   cancellationPolicy?: 'flexible' | 'moderate' | 'strict';
   images?: Array<{ url: string; key: string }>;
+  isFeatured?: boolean;
+  isSponsored?: boolean;
 }
 
 export const groundsAPI = {
