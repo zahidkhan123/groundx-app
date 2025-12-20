@@ -8,7 +8,7 @@ export interface PlayerProfileData {
   fullName: string;
   gender: 'Male' | 'Female' | 'Other';
   age: number;
-  state?: string;
+  state: string; // Required
   city: string;
   phone: string;
   avatar?: string;
@@ -22,7 +22,7 @@ export interface GroundOwnerProfileData {
   businessName: string;
   groundName: string;
   groundAddress: string;
-  state?: string;
+  state: string; // Required
   city: string;
   location: {
     lat: number;

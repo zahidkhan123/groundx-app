@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo, useRef } from 'react';
 import {
   View,
   Text,
@@ -9,6 +9,8 @@ import {
   ActivityIndicator,
   Alert,
   Platform,
+  FlatList,
+  Dimensions,
 } from 'react-native';
 import { Picker } from '@react-native-picker/picker';
 import DateTimePicker from '@react-native-community/datetimepicker';
@@ -21,6 +23,8 @@ import Toast from 'react-native-toast-message';
 import { useAuth } from '../../context/AuthContext';
 import { formatTime12Hour, formatTimeRange12Hour } from '../../utils/timeFormat';
 import { SlotSelector, TimeSlot } from '../../components/grounds/SlotSelector';
+
+const { width: SCREEN_WIDTH } = Dimensions.get('window');
 
 interface GroundDetailScreenProps {
   navigation: any;
@@ -41,6 +45,8 @@ export default function GroundDetailScreen({
   const [loadingAvailability, setLoadingAvailability] = useState(false);
   const [slotType, setSlotType] = useState<'1h' | '3h' | '4h' | 'whole_day'>('1h');
   const [showDatePicker, setShowDatePicker] = useState(false);
+  const [currentImageIndex, setCurrentImageIndex] = useState(0);
+  const imageFlatListRef = useRef<FlatList>(null);
 
   useEffect(() => {
     loadGround();
@@ -59,16 +65,16 @@ export default function GroundDetailScreen({
       } else {
         Toast.show({
           type: 'error',
-          text1: 'Error',
-          text2: response.message || 'Failed to load ground details',
+          text1: <Text>Error</Text>,
+          text2: <Text>{response.message || 'Failed to load ground details'}</Text>,
         });
         navigation.goBack();
       }
     } catch (error: any) {
       Toast.show({
         type: 'error',
-        text1: 'Error',
-        text2: error.message || 'Failed to load ground details',
+        text1: <Text>Error</Text>,
+        text2: <Text>{error.message || 'Failed to load ground details'}</Text>,
       });
       navigation.goBack();
     } finally {
@@ -236,44 +242,72 @@ export default function GroundDetailScreen({
           )}
         </View>
       <ScrollView style={styles.scrollView} contentContainerStyle={styles.scrollContent}>
-        {/* Image Gallery */}
+        {/* Image Gallery - Slider for more than 2 images */}
         {ground.images && ground.images.length > 0 && (
           <View style={styles.imageGalleryContainer}>
-            {/* Main Image */}
-            <View style={styles.mainImageContainer}>
-              <Image
-                source={{ uri: ground.images[0].url }}
-                style={styles.mainImage}
-                resizeMode="cover"
-              />
-            </View>
-            {/* Thumbnail Images */}
-            {ground.images.length > 1 && (
-              <ScrollView
-                style={styles.thumbnailContainer}
-                showsVerticalScrollIndicator={false}
-              >
-                {ground.images.slice(1).map((img, index) => (
-                  <TouchableOpacity
-                    key={index + 1}
-                    style={styles.thumbnailWrapper}
-                    activeOpacity={0.8}
-                  >
-                    <Image
-                      source={{ uri: img.url }}
-                      style={styles.thumbnail}
-                      resizeMode="cover"
+            {ground.images.length > 2 ? (
+              <>
+                <FlatList
+                  ref={imageFlatListRef}
+                  data={ground.images}
+                  renderItem={({ item }) => (
+                    <View style={styles.sliderImageContainer}>
+                      <Image
+                        source={{ uri: item.url }}
+                        style={styles.sliderImage}
+                        resizeMode="cover"
+                      />
+                    </View>
+                  )}
+                  keyExtractor={(item, index) => `image-${index}`}
+                  horizontal
+                  pagingEnabled
+                  showsHorizontalScrollIndicator={false}
+                  onMomentumScrollEnd={(event) => {
+                    const index = Math.round(
+                      event.nativeEvent.contentOffset.x / SCREEN_WIDTH
+                    );
+                    setCurrentImageIndex(index);
+                  }}
+                  getItemLayout={(_, index) => ({
+                    length: SCREEN_WIDTH,
+                    offset: SCREEN_WIDTH * index,
+                    index,
+                  })}
+                  decelerationRate="fast"
+                />
+                {/* Pagination Dots */}
+                <View style={styles.paginationContainer}>
+                  {ground.images.map((_, index) => (
+                    <View
+                      key={index}
+                      style={[
+                        styles.paginationDot,
+                        index === currentImageIndex && styles.paginationDotActive,
+                      ]}
                     />
-                  </TouchableOpacity>
-            ))}
-          </ScrollView>
+                  ))}
+                </View>
+              </>
+            ) : (
+              // Show static images if 2 or fewer
+              <View style={styles.staticImageContainer}>
+                {ground.images.map((img, index) => (
+                  <Image
+                    key={index}
+                    source={{ uri: img.url }}
+                    style={styles.staticImage}
+                    resizeMode="cover"
+                  />
+                ))}
+              </View>
             )}
           </View>
         )}
 
         <View style={styles.content}>
           <View style={styles.titleRow}>
-          <Text style={styles.title}>{ground.name}</Text>
+            <Text style={styles.title}>{ground.name}</Text>
             <View style={styles.verifiedBadge}>
               <Icon name="checkmark-circle" size={20} color="#00FFA3" />
               <Text style={styles.verifiedText}>Verified</Text>
@@ -283,7 +317,7 @@ export default function GroundDetailScreen({
           <View style={styles.metaRow}>
             <Icon name="location-outline" size={18} color="#999" />
             <Text style={styles.metaText}>
-              {ground.location.address}, {ground.location.city}
+              <Text>{ground.location.address}, {ground.location.city}</Text>
             </Text>
           </View>
 
@@ -292,10 +326,10 @@ export default function GroundDetailScreen({
               <View style={styles.ratingContainer}>
                 <Icon name="star" size={18} color="#FFD700" />
                 <Text style={styles.ratingText}>
-                  {ground.averageRating?.toFixed(1) ?? '0.0'}
+                  <Text>{ground.averageRating?.toFixed(1) ?? '0.0'}</Text>
                 </Text>
                 <Text style={styles.reviewCount}>
-                  ({ground.totalReviews} {ground.totalReviews === 1 ? 'review' : 'reviews'})
+                  <Text>({ground.totalReviews} {ground.totalReviews === 1 ? 'review' : 'reviews'})</Text>
                 </Text>
               </View>
             ) : (
@@ -308,7 +342,9 @@ export default function GroundDetailScreen({
           {/* Reviews Section */}
           <View style={styles.section}>
             <View style={styles.sectionHeader}>
-              <Text style={styles.sectionTitle}>Reviews</Text>
+              <Text style={styles.sectionTitle}>
+                <Text>Reviews</Text>
+              </Text>
               {ground.totalReviews && ground.totalReviews > 0 && (
                 <TouchableOpacity
                   onPress={() => navigation.navigate('GroundReviews', {
@@ -317,7 +353,9 @@ export default function GroundDetailScreen({
                   })}
                   style={styles.seeAllButton}
                 >
-                  <Text style={styles.seeAllText}>See All</Text>
+                  <Text style={styles.seeAllText}>
+                    <Text>See All</Text>
+                  </Text>
                   <Icon name="chevron-forward" size={16} color="#00FFA3" />
                 </TouchableOpacity>
               )}
@@ -325,18 +363,22 @@ export default function GroundDetailScreen({
             {ground.totalReviews && ground.totalReviews > 0 ? (
               <View style={styles.reviewsPreview}>
                 <Text style={styles.reviewsPreviewText}>
-                  {ground.totalReviews} {ground.totalReviews === 1 ? 'review' : 'reviews'} available
+                  <Text>
+                    {ground.totalReviews} {ground.totalReviews === 1 ? 'review' : 'reviews'} available
+                  </Text>
                 </Text>
                 <Text style={styles.reviewsPreviewSubtext}>
-                  Tap "See All" to read what others are saying about this ground
+                  <Text>Tap "See All" to read what others are saying about this ground</Text>
                 </Text>
               </View>
             ) : (
               <View style={styles.noReviewsContainer}>
                 <Icon name="star-outline" size={32} color="#666" />
-                <Text style={styles.noReviewsText}>No reviews yet</Text>
+                <Text style={styles.noReviewsText}>
+                  <Text>No reviews yet</Text>
+                </Text>
                 <Text style={styles.noReviewsSubtext}>
-                  Be the first to review this ground!
+                  <Text>Be the first to review this ground!</Text>
                 </Text>
               </View>
             )}
@@ -344,25 +386,35 @@ export default function GroundDetailScreen({
 
           {ground.description && (
             <View style={styles.section}>
-              <Text style={styles.sectionTitle}>Description</Text>
-              <Text style={styles.description}>{ground.description}</Text>
+              <Text style={styles.sectionTitle}>
+                <Text>Description</Text>
+              </Text>
+              <Text style={styles.description}>
+                <Text>{ground.description}</Text>
+              </Text>
             </View>
           )}
 
           <View style={styles.section}>
-            <Text style={styles.sectionTitle}>Pricing</Text>
+            <Text style={styles.sectionTitle}>
+              <Text>Pricing</Text>
+            </Text>
             <Text style={styles.price}>
-              PKR {ground.pricing.basePrice} per hour
+              <Text>PKR {ground.pricing.basePrice} per hour</Text>
             </Text>
           </View>
 
           {ground.facilities && ground.facilities.length > 0 && (
             <View style={styles.section}>
-              <Text style={styles.sectionTitle}>Facilities</Text>
+              <Text style={styles.sectionTitle}>
+                <Text>Facilities</Text>
+              </Text>
               <View style={styles.facilitiesContainer}>
                 {ground.facilities.map((facility, index) => (
                   <View key={index} style={styles.facilityTag}>
-                    <Text style={styles.facilityText}>{facility}</Text>
+                    <Text style={styles.facilityText}>
+                      <Text>{facility}</Text>
+                    </Text>
                   </View>
                 ))}
               </View>
@@ -370,7 +422,9 @@ export default function GroundDetailScreen({
           )}
 
           <View style={styles.section}>
-            <Text style={styles.sectionTitle}>Select Date & Time</Text>
+            <Text style={styles.sectionTitle}>
+              <Text>Select Date & Time</Text>
+            </Text>
             <View style={styles.dateSelector}>
               <TouchableOpacity
                 style={styles.dateButton}
@@ -378,7 +432,7 @@ export default function GroundDetailScreen({
               >
                 <Icon name="calendar-outline" size={20} color="#00FFA3" />
                 <Text style={styles.dateText}>
-                  {selectedDate.toLocaleDateString()}
+                  <Text>{selectedDate.toLocaleDateString()}</Text>
                 </Text>
               </TouchableOpacity>
               {showDatePicker && (
@@ -399,7 +453,9 @@ export default function GroundDetailScreen({
             </View>
             
             <View style={styles.slotTypeSelector}>
-              <Text style={styles.slotTypeLabel}>Slot Duration</Text>
+              <Text style={styles.slotTypeLabel}>
+                <Text>Slot Duration</Text>
+              </Text>
               <View style={styles.pickerContainer}>
                 <Picker
                   selectedValue={slotType}
@@ -424,7 +480,7 @@ export default function GroundDetailScreen({
               ) : timeSlots.length === 0 ? (
                 <View style={{alignItems: 'center', marginVertical: 24}}>
                   <Text style={{color: '#aaa', fontSize: 16}}>
-                    No slots found for this date and duration.
+                    <Text>No slots found for this date and duration.</Text>
                   </Text>
                 </View>
               ) : (
@@ -445,7 +501,7 @@ export default function GroundDetailScreen({
                   })}
                   selectedSlot={selectedSlot}
                   onSelectSlot={setSelectedSlot}
-                  formatTime={formatTime12Hour}
+                  formatTime={(time: string) => <Text>{formatTime12Hour(time)}</Text>}
                 />
               )}
             </View>
@@ -456,17 +512,17 @@ export default function GroundDetailScreen({
       {/* Sticky Bottom CTA */}
       {selectedSlot && (
         <View style={styles.footer}>
-        <TouchableOpacity
-          style={[styles.bookButton, !selectedSlot && styles.bookButtonDisabled]}
-          disabled={!selectedSlot}
-          onPress={handleBookNow}
-          activeOpacity={0.8}
-        >
-          <Text style={styles.bookButtonText}>
-            Book Now – PKR {totalPrice > 0 ? totalPrice.toFixed(0) : '0'}
-          </Text>
-        </TouchableOpacity>
-      </View>
+          <TouchableOpacity
+            style={[styles.bookButton, !selectedSlot && styles.bookButtonDisabled]}
+            disabled={!selectedSlot}
+            onPress={handleBookNow}
+            activeOpacity={0.8}
+          >
+            <Text style={styles.bookButtonText}>
+              <Text>Book Now – PKR {totalPrice > 0 ? totalPrice.toFixed(0) : '0'}</Text>
+            </Text>
+          </TouchableOpacity>
+        </View>
       )}
       </SafeAreaView>
     </LinearGradient>
@@ -519,32 +575,50 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   imageGalleryContainer: {
-    flexDirection: 'row',
     height: 300,
     marginBottom: 16,
+    position: 'relative',
   },
-  mainImageContainer: {
-    flex: 1,
-    marginRight: 8,
+  sliderImageContainer: {
+    width: SCREEN_WIDTH,
+    height: 300,
   },
-  mainImage: {
+  sliderImage: {
     width: '100%',
+    height: '100%',
+    backgroundColor: '#1a1a2e',
+  },
+  staticImageContainer: {
+    flexDirection: 'row',
+    height: 300,
+    paddingHorizontal: 16,
+    gap: 8,
+  },
+  staticImage: {
+    flex: 1,
     height: '100%',
     backgroundColor: '#1a1a2e',
     borderRadius: 12,
   },
-  thumbnailContainer: {
-    width: 80,
+  paginationContainer: {
+    position: 'absolute',
+    bottom: 16,
+    left: 0,
+    right: 0,
+    flexDirection: 'row',
+    justifyContent: 'center',
+    alignItems: 'center',
+    gap: 8,
   },
-  thumbnailWrapper: {
-    marginBottom: 8,
-    borderRadius: 8,
-    overflow: 'hidden',
+  paginationDot: {
+    width: 8,
+    height: 8,
+    borderRadius: 4,
+    backgroundColor: 'rgba(255, 255, 255, 0.4)',
   },
-  thumbnail: {
-    width: 80,
-    height: 80,
-    backgroundColor: '#1a1a2e',
+  paginationDotActive: {
+    width: 24,
+    backgroundColor: '#00FFA3',
   },
   content: {
     padding: 16,

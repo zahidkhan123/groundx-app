@@ -179,96 +179,92 @@ export default function MyBookingsScreen({ navigation }: MyBookingsScreenProps) 
     </TouchableOpacity>
   );
 
-  if (loading && bookings.length === 0) {
-    return (
-      <LinearGradient colors={['#000000', '#0d0d3a', '#1a1a2e']} style={styles.container}>
-        <SafeAreaView style={styles.safeArea}>
-          <View style={styles.loadingContainer}>
-            <ActivityIndicator size="large" color="#00FFA3" />
-          </View>
-        </SafeAreaView>
-      </LinearGradient>
-    );
-  }
-
   return (
     <LinearGradient colors={['#000000', '#0d0d3a', '#1a1a2e']} style={styles.container}>
       <SafeAreaView style={styles.safeArea}>
         <View style={styles.header}>
-          <View style={styles.headerTop}>
-            <TouchableOpacity
+          {/* <View style={styles.headerTop}> */}
+            {/* <TouchableOpacity
               style={styles.backButton}
               onPress={() => navigation.goBack()}
             >
               <Icon name="arrow-back" size={24} color="#FFFFFF" />
+            </TouchableOpacity> */}
+            {/* <Text style={styles.headerTitle}>My Bookings</Text> */}
+            {/* <View style={styles.backButton} /> */}
+          {/* </View> */}
+          <View style={styles.filterContainer}>
+            <TouchableOpacity
+              style={[styles.filterButton, !filter && styles.filterButtonActive]}
+              onPress={() => setFilter(undefined)}
+            >
+              <Text
+                style={[
+                  styles.filterText,
+                  !filter && styles.filterTextActive,
+                ]}
+              >
+                All
+              </Text>
             </TouchableOpacity>
-            <Text style={styles.headerTitle}>My Bookings</Text>
-            <View style={styles.backButton} />
+            <TouchableOpacity
+              style={[
+                styles.filterButton,
+                filter === 'pending_payment' && styles.filterButtonActive,
+              ]}
+              onPress={() => setFilter('pending_payment')}
+            >
+              <Text
+                style={[
+                  styles.filterText,
+                  filter === 'pending_payment' && styles.filterTextActive,
+                ]}
+              >
+                Pending
+              </Text>
+            </TouchableOpacity>
+            <TouchableOpacity
+              style={[
+                styles.filterButton,
+                filter === 'confirmed' && styles.filterButtonActive,
+              ]}
+              onPress={() => setFilter('confirmed')}
+            >
+              <Text
+                style={[
+                  styles.filterText,
+                  filter === 'confirmed' && styles.filterTextActive,
+                ]}
+              >
+                Confirmed
+              </Text>
+            </TouchableOpacity>
           </View>
-        <View style={styles.filterContainer}>
-          <TouchableOpacity
-            style={[styles.filterButton, !filter && styles.filterButtonActive]}
-            onPress={() => setFilter(undefined)}
-          >
-            <Text
-              style={[
-                styles.filterText,
-                !filter && styles.filterTextActive,
-              ]}
-            >
-              All
-            </Text>
-          </TouchableOpacity>
-          <TouchableOpacity
-            style={[
-              styles.filterButton,
-              filter === 'pending_payment' && styles.filterButtonActive,
-            ]}
-            onPress={() => setFilter('pending_payment')}
-          >
-            <Text
-              style={[
-                styles.filterText,
-                filter === 'pending_payment' && styles.filterTextActive,
-              ]}
-            >
-              Pending
-            </Text>
-          </TouchableOpacity>
-          <TouchableOpacity
-            style={[
-              styles.filterButton,
-              filter === 'confirmed' && styles.filterButtonActive,
-            ]}
-            onPress={() => setFilter('confirmed')}
-          >
-            <Text
-              style={[
-                styles.filterText,
-                filter === 'confirmed' && styles.filterTextActive,
-              ]}
-            >
-              Confirmed
-            </Text>
-          </TouchableOpacity>
         </View>
-      </View>
 
-      <FlatList
-        data={bookings}
-        renderItem={renderBookingCard}
-        keyExtractor={(item) => item._id}
-        contentContainerStyle={styles.listContent}
-        refreshControl={
-          <RefreshControl refreshing={refreshing} onRefresh={onRefresh} />
+        {
+          loading ? (
+            <View style={styles.loadingContainer}>
+              <ActivityIndicator size="large" color="#00FFA3" />
+            </View>
+          ) : (
+            <FlatList
+              data={bookings}
+              renderItem={renderBookingCard}
+              keyExtractor={(item) => item._id}
+              contentContainerStyle={styles.listContent}
+              refreshControl={
+                <RefreshControl refreshing={refreshing} onRefresh={onRefresh} />
+              }
+              ListEmptyComponent={
+                <View style={styles.emptyContainer}>
+                  <Icon name="calendar-outline" size={64} color="#666" />
+                  <Text style={styles.emptyText}>No bookings found</Text>
+                </View>
+              }
+            />
+          )
         }
-        ListEmptyComponent={
-          <View style={styles.emptyContainer}>
-            <Icon name="calendar-outline" size={64} color="#666" />
-            <Text style={styles.emptyText}>No bookings found</Text>
-          </View>
-        }
-      />
       </SafeAreaView>
     </LinearGradient>
   );
@@ -282,8 +278,10 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   header: {
-    backgroundColor: 'rgba(255, 255, 255, 0.05)',
+    backgroundColor: 'transparent',
+    // Remove top padding by making paddingTop: 0,
     padding: 16,
+    paddingTop: 0,
     borderBottomWidth: 1,
     borderBottomColor: 'rgba(255, 255, 255, 0.1)',
   },
@@ -438,4 +436,3 @@ const styles = StyleSheet.create({
     marginTop: 16,
   },
 });
-

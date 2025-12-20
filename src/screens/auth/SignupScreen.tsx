@@ -13,38 +13,39 @@ import {
   Platform,
   ScrollView,
 } from 'react-native';
+import LinearGradient from 'react-native-linear-gradient';
 import { useNavigation, useRoute } from '@react-navigation/native';
 import { register, RegisterData } from '../../api/auth';
+import Icon from 'react-native-vector-icons/Ionicons';
+
+// Add import for SocialLoginButtons
+import SocialLoginButtons from '../../components/SocialLoginButtons';
 
 /**
  * Signup Screen - groundlyx
  * Signup: email, password, confirmPassword
- * After signup → redirect to Role Selection
  */
 export default function SignupScreen() {
   const navigation = useNavigation<any>();
-
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
   const [loading, setLoading] = useState(false);
   const [errors, setErrors] = useState<{ email?: string; password?: string; confirmPassword?: string }>({});
+  const [showPassword, setShowPassword] = useState(false);
+  const [showConfirmPassword, setShowConfirmPassword] = useState(false);
 
   const validate = () => {
     const newErrors: any = {};
-
     if (!email || !email.includes('@')) {
       newErrors.email = 'Please enter a valid email';
     }
-
     if (!password || password.length < 6) {
       newErrors.password = 'Password must be at least 6 characters';
     }
-
     if (password !== confirmPassword) {
       newErrors.confirmPassword = 'Passwords do not match';
     }
-
     setErrors(newErrors);
     return Object.keys(newErrors).length === 0;
   };
@@ -53,23 +54,17 @@ export default function SignupScreen() {
     if (!validate()) {
       return;
     }
-
     setLoading(true);
     setErrors({});
-
     try {
-      // For now, use default role 'player' - user will select role after signup
       const data: RegisterData = {
         email,
         password,
         confirmPassword,
-        role: 'player', // Default, will be updated in role selection
+        role: 'player',
       };
-
       const response = await register(data);
-
       if (response.success) {
-        // Navigate to role selection after signup
         navigation.replace('RoleSelection', { userId: response.data.user._id });
       } else {
         Alert.alert('Error', response.message || 'Signup failed');
@@ -82,29 +77,35 @@ export default function SignupScreen() {
   };
 
   return (
-    <SafeAreaView style={styles.container}>
-      <StatusBar barStyle="light-content" />
-      <KeyboardAvoidingView
-        behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
-        style={styles.keyboardView}
-      >
-        <ScrollView
-          contentContainerStyle={styles.scrollContent}
-          keyboardShouldPersistTaps="handled"
+    <LinearGradient
+      colors={['#000000', '#0d0d3a', '#1a1a2e']}
+      style={styles.container}
+    >
+      <SafeAreaView style={styles.container}>
+        <StatusBar barStyle="light-content" />
+        <KeyboardAvoidingView
+          behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+          style={styles.keyboardView}
         >
-          <View style={styles.content}>
-            <Text style={styles.title}>Create Account</Text>
-            <Text style={styles.subtitle}>
-              Join groundlyx - Your Ground Booking App
-            </Text>
-
-            <View style={styles.form}>
+          <ScrollView
+            contentContainerStyle={styles.scrollContent}
+            keyboardShouldPersistTaps="handled"
+            showsVerticalScrollIndicator={false}
+          >
+            <View style={styles.header}>
+              <Text style={styles.title}>Sign Up</Text>
+              <Text style={styles.subtitle}>Create your account to get started</Text>
+            </View>
+            <View style={styles.formContainer}>
               <View style={styles.inputContainer}>
                 <Text style={styles.label}>Email</Text>
                 <TextInput
-                  style={[styles.input, errors.email && styles.inputError]}
+                  style={[
+                    styles.input,
+                    errors.email && styles.inputError,
+                  ]}
                   placeholder="Enter your email"
-                  placeholderTextColor="#666"
+                  placeholderTextColor="#9cabba"
                   value={email}
                   onChangeText={(text) => {
                     setEmail(text);
@@ -112,138 +113,180 @@ export default function SignupScreen() {
                   }}
                   keyboardType="email-address"
                   autoCapitalize="none"
+                  autoComplete="email"
                   autoCorrect={false}
                 />
                 {errors.email && <Text style={styles.errorText}>{errors.email}</Text>}
               </View>
-
               <View style={styles.inputContainer}>
                 <Text style={styles.label}>Password</Text>
-                <TextInput
-                  style={[styles.input, errors.password && styles.inputError]}
-                  placeholder="Enter your password"
-                  placeholderTextColor="#666"
-                  value={password}
-                  onChangeText={(text) => {
-                    setPassword(text);
-                    if (errors.password) setErrors({ ...errors, password: undefined });
-                  }}
-                  secureTextEntry
-                  autoCapitalize="none"
-                />
+                <View style={styles.passwordInputWrapper}>
+                  <TextInput
+                    style={[
+                      styles.input,
+                      errors.password && styles.inputError,
+                      { paddingRight: 44 }
+                    ]}
+                    placeholder="Enter your password"
+                    placeholderTextColor="#9cabba"
+                    value={password}
+                    onChangeText={(text) => {
+                      setPassword(text);
+                      if (errors.password) setErrors({ ...errors, password: undefined });
+                    }}
+                    secureTextEntry={!showPassword}
+                    autoCapitalize="none"
+                    autoComplete="password"
+                  />
+                  <TouchableOpacity
+                    style={styles.eyeIcon}
+                    onPress={() => setShowPassword((prev) => !prev)}
+                    activeOpacity={0.7}
+                  >
+                    <Icon
+                      name={showPassword ? 'eye' : 'eye-off'}
+                      size={22}
+                      color="#9cabba"
+                    />
+                  </TouchableOpacity>
+                </View>
                 {errors.password && <Text style={styles.errorText}>{errors.password}</Text>}
               </View>
-
               <View style={styles.inputContainer}>
                 <Text style={styles.label}>Confirm Password</Text>
-                <TextInput
-                  style={[styles.input, errors.confirmPassword && styles.inputError]}
-                  placeholder="Confirm your password"
-                  placeholderTextColor="#666"
-                  value={confirmPassword}
-                  onChangeText={(text) => {
-                    setConfirmPassword(text);
-                    if (errors.confirmPassword) setErrors({ ...errors, confirmPassword: undefined });
-                  }}
-                  secureTextEntry
-                  autoCapitalize="none"
-                />
-                {errors.confirmPassword && (
-                  <Text style={styles.errorText}>{errors.confirmPassword}</Text>
-                )}
+                <View style={styles.passwordInputWrapper}>
+                  <TextInput
+                    style={[
+                      styles.input,
+                      errors.confirmPassword && styles.inputError,
+                      { paddingRight: 44 }
+                    ]}
+                    placeholder="Confirm your password"
+                    placeholderTextColor="#9cabba"
+                    value={confirmPassword}
+                    onChangeText={(text) => {
+                      setConfirmPassword(text);
+                      if (errors.confirmPassword) setErrors({ ...errors, confirmPassword: undefined });
+                    }}
+                    secureTextEntry={!showConfirmPassword}
+                    autoCapitalize="none"
+                    autoComplete="password"
+                  />
+                  <TouchableOpacity
+                    style={styles.eyeIcon}
+                    onPress={() => setShowConfirmPassword((prev) => !prev)}
+                    activeOpacity={0.7}
+                  >
+                    <Icon
+                      name={showConfirmPassword ? 'eye' : 'eye-off'}
+                      size={22}
+                      color="#9cabba"
+                    />
+                  </TouchableOpacity>
+                </View>
+                {errors.confirmPassword && <Text style={styles.errorText}>{errors.confirmPassword}</Text>}
               </View>
-
               <TouchableOpacity
-                style={[styles.button, loading && styles.buttonDisabled]}
+                style={[styles.loginButton, loading && styles.buttonDisabled]}
                 onPress={handleSignup}
                 disabled={loading}
               >
                 {loading ? (
-                  <ActivityIndicator color="#000" />
+                  <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center' }}>
+                    <ActivityIndicator size="small" color="#fff" style={{ marginRight: 10 }} />
+                    <Text style={{ color: '#fff', fontWeight: 'bold' }}>Signing up...</Text>
+                  </View>
                 ) : (
                   <Text style={styles.buttonText}>Sign Up</Text>
                 )}
               </TouchableOpacity>
+              
+              {/* Social logins (same as LoginScreen.js usage) */}
+              <SocialLoginButtons
+                onSuccess={() => {
+                  // Navigation will be handled by AuthContext
+                }}
+              />
 
-              <TouchableOpacity
-                style={styles.loginLink}
-                onPress={() => navigation.navigate('Login')}
-              >
-                <Text style={styles.loginLinkText}>
-                  Already have an account? <Text style={styles.loginLinkBold}>Login</Text>
-                </Text>
-              </TouchableOpacity>
+              <View style={styles.registerContainer}>
+                <Text style={styles.registerText}>Already have an account? </Text>
+                <TouchableOpacity onPress={() => navigation.navigate('Login')}>
+                  <Text style={styles.registerLink}>Login</Text>
+                </TouchableOpacity>
+              </View>
             </View>
-          </View>
-        </ScrollView>
-      </KeyboardAvoidingView>
-    </SafeAreaView>
+          </ScrollView>
+        </KeyboardAvoidingView>
+      </SafeAreaView>
+    </LinearGradient>
   );
 }
 
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#0a0a0a',
   },
   keyboardView: {
     flex: 1,
   },
   scrollContent: {
     flexGrow: 1,
+    padding: 20,
+    paddingTop: 60,
   },
-  content: {
-    flex: 1,
-    padding: 24,
-    justifyContent: 'center',
+  header: {
+    alignItems: 'center',
+    marginBottom: 40,
   },
   title: {
     fontSize: 32,
     fontWeight: 'bold',
-    color: '#00ff7f',
-    textAlign: 'center',
+    color: '#FFFFFF',
     marginBottom: 8,
+    textAlign: 'center',
   },
   subtitle: {
     fontSize: 16,
-    color: '#888',
+    color: '#9cabba',
     textAlign: 'center',
-    marginBottom: 32,
   },
-  form: {
-    gap: 20,
+  formContainer: {
+    flex: 1,
   },
   inputContainer: {
-    gap: 8,
+    marginBottom: 20,
   },
   label: {
     fontSize: 14,
     fontWeight: '600',
-    color: '#00ff7f',
+    color: '#b3c3d3',
+    marginBottom: 8,
   },
   input: {
-    backgroundColor: 'rgba(0, 255, 127, 0.1)',
+    backgroundColor: 'rgba(255,255,255,0.07)',
     borderWidth: 1,
-    borderColor: 'rgba(0, 255, 127, 0.3)',
+    borderColor: 'rgba(255,255,255,0.1)',
     borderRadius: 12,
     padding: 16,
     fontSize: 16,
     color: '#fff',
   },
   inputError: {
-    borderColor: '#ff4444',
+    borderColor: '#FF3B30',
   },
   errorText: {
     fontSize: 12,
-    color: '#ff4444',
+    color: '#FF3B30',
     marginTop: 4,
   },
-  button: {
-    backgroundColor: '#00ff7f',
-    borderRadius: 12,
+  loginButton: {
+    backgroundColor: '#4F9DED',
+    borderRadius: 14,
     padding: 16,
     alignItems: 'center',
     marginTop: 8,
+    marginBottom: 24,
+    width: '100%',
   },
   buttonDisabled: {
     opacity: 0.6,
@@ -251,19 +294,35 @@ const styles = StyleSheet.create({
   buttonText: {
     fontSize: 16,
     fontWeight: 'bold',
-    color: '#000',
+    color: '#fff',
   },
-  loginLink: {
-    marginTop: 16,
+  registerContainer: {
+    flexDirection: 'row',
+    justifyContent: 'center',
+    alignItems: 'center',
   },
-  loginLinkText: {
+  registerText: {
+    color: '#9cabba',
     fontSize: 14,
-    color: '#888',
-    textAlign: 'center',
   },
-  loginLinkBold: {
-    color: '#00ff7f',
-    fontWeight: 'bold',
+  registerLink: {
+    color: '#00CFFF',
+    fontSize: 14,
+    fontWeight: '600',
+  },
+  passwordInputWrapper: {
+    position: 'relative',
+    justifyContent: 'center',
+  },
+  eyeIcon: {
+    position: 'absolute',
+    right: 14,
+    top: 0,
+    height: '100%',
+    justifyContent: 'center',
+    alignItems: 'center',
+    zIndex: 2,
+    paddingHorizontal: 2,
   },
 });
 
