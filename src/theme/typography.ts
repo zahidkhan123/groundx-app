@@ -1,5 +1,5 @@
 /**
- * GroundlyX Typography System
+ * Playlio Typography System
  * Consistent font sizes, weights, and line heights
  */
 

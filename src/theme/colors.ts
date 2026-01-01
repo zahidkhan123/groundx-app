@@ -1,5 +1,5 @@
 /**
- * GroundlyX Color Palette
+ * Playlio Color Palette
  * Centralized color definitions for consistent theming
  */
 

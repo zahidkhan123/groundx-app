@@ -1,4 +1,4 @@
-// path: SportsHub/src/screens/main/GroundsListScreen.tsx
+// path: Playlio/src/screens/main/GroundsListScreen.tsx
 import React, { useState, useEffect, useCallback } from 'react';
 import {
   View,
@@ -25,9 +25,11 @@ import { PromoBanner } from '../../components/home/PromoBanner';
 import { EnhancedGroundCard } from '../../components/home/EnhancedGroundCard';
 import { getAppConfig, AppConfig } from '../../services/appConfig';
 import { favoritesAPI } from '../../api/favorites';
+import { favoritesEvents } from '../../utils/favoritesEvents';
 
 interface GroundsListScreenProps {
   navigation: any;
+  route?: any;
 }
 
 
@@ -40,7 +42,7 @@ const FILTER_CHIPS = [
   { label: 'Tennis', value: 'tennis' },
 ];
 
-export default function GroundsListScreen({ navigation }: GroundsListScreenProps) {
+export default function GroundsListScreen({ navigation, route }: GroundsListScreenProps) {
   const [grounds, setGrounds] = useState<Ground[]>([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
@@ -55,6 +57,9 @@ export default function GroundsListScreen({ navigation }: GroundsListScreenProps
   const [citiesOptions, setCitiesOptions] = useState<Array<{ id: string; label: string }>>([]);
   // Track favorites per ground
   const [favoritesMap, setFavoritesMap] = useState<Map<string, boolean>>(new Map());
+  
+  // Check if we're filtering by featured
+  const isFeaturedFilter = route?.params?.featured === true;
 
   useEffect(() => {
     loadAppConfig();
@@ -133,7 +138,7 @@ export default function GroundsListScreen({ navigation }: GroundsListScreenProps
   const loadGrounds = async () => {
     try {
       setLoading(true);
-      const filters = {
+      const filters: any = {
         city: selectedCity || undefined,
         sportType: selectedSport || undefined,
         minPrice: minPrice ? Number(minPrice) : undefined,
@@ -142,6 +147,11 @@ export default function GroundsListScreen({ navigation }: GroundsListScreenProps
         page: 1,
         limit: 20,
       };
+      
+      // Add featured filter if navigating from featured grounds
+      if (isFeaturedFilter) {
+        filters.featured = true;
+      }
       
       const response = await groundsAPI.getGrounds(filters);
       if (response.success) {
@@ -187,6 +197,9 @@ export default function GroundsListScreen({ navigation }: GroundsListScreenProps
       } else {
         await favoritesAPI.removeFavorite(groundId);
       }
+      
+      // Emit event for favorites change
+      favoritesEvents.emitChanged(groundId, newState);
     } catch (error: any) {
       // Revert on error
       setFavoritesMap((prev) => {
@@ -360,7 +373,9 @@ export default function GroundsListScreen({ navigation }: GroundsListScreenProps
         onFilterPress={() => setShowFilterSheet(true)}
       />
       <View style={styles.sectionHeader}>
-        <Text style={styles.sectionTitle}>Nearby Grounds</Text>
+        <Text style={styles.sectionTitle}>
+          {isFeaturedFilter ? 'Featured Grounds' : 'Nearby Grounds'}
+        </Text>
         <TouchableOpacity onPress={() => {
           Toast.show({
             type: 'info',
@@ -482,7 +497,7 @@ export default function GroundsListScreen({ navigation }: GroundsListScreenProps
 
   return (
     <LinearGradient colors={['#000000', '#0d0d3a', '#1a1a2e']} style={styles.container}>
-      <SafeAreaView style={styles.safeArea} edges={['top']}>
+      {/* <SafeAreaView style={styles.safeArea} edges={['top']}> */}
         <FlatList
           data={grounds}
           renderItem={renderGroundCard}
@@ -502,7 +517,7 @@ export default function GroundsListScreen({ navigation }: GroundsListScreenProps
           }
         />
         {renderFilterSheet()}
-      </SafeAreaView>
+      {/* </SafeAreaView> */}
     </LinearGradient>
   );
 }
@@ -510,10 +525,11 @@ export default function GroundsListScreen({ navigation }: GroundsListScreenProps
 const styles = StyleSheet.create({
   container: {
     flex: 1,
+    // paddingTop: 3,
   },
-  safeArea: {
-    flex: 1,
-  },
+  // safeArea: {
+  //   flex: 1,
+  // },
   listContent: {
     paddingBottom: 20,
   },

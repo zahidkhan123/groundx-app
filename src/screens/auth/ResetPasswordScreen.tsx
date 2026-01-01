@@ -6,7 +6,9 @@ import {
   KeyboardAvoidingView,
   Platform,
   Animated,
+  TouchableOpacity,
   ActivityIndicator,
+  // Image, // Commented out - using AnimatedLogo instead
 } from 'react-native';
 
 import LinearGradient from 'react-native-linear-gradient';
@@ -18,6 +20,7 @@ import Input from '../../components/Input';
 import GradientButton from '../../components/GradientButton';
 import { resetPasswordSchema, validate } from '../../utils/validation';
 import { authService } from '../../services/authService';
+import AnimatedLogo from '../../components/AnimatedLogo';
 
 const ResetPasswordScreen: React.FC = () => {
   const navigation = useNavigation();
@@ -124,6 +127,16 @@ const ResetPasswordScreen: React.FC = () => {
         style={styles.keyboardView}
       >
         <View style={styles.content}>
+          <View style={styles.logoContainer}>
+            {/* <AnimatedLogo size={120} ballSize={24} /> */}
+            {/* Old logo code - commented out
+            <Image
+              source={require('../../assets/images/logo.png')}
+              style={styles.logo}
+              resizeMode="contain"
+            />
+            */}
+          </View>
           <View style={styles.header}>
             <Text style={styles.title}>Reset Your Password</Text>
             <Text style={styles.subtitle}>Enter your new password below.</Text>
@@ -181,36 +194,20 @@ const ResetPasswordScreen: React.FC = () => {
               }
             />
 
-            <Animated.View style={{ transform: [{ scale: buttonScale }] }}>
-              <GradientButton
-                title={
-                  loading ? (
-                    <View
-                      style={{
-                        flexDirection: 'row',
-                        alignItems: 'center',
-                        justifyContent: 'center',
-                      }}
-                    >
-                      <ActivityIndicator
-                        size="small"
-                        color="#fff"
-                        style={{ marginRight: 10 }}
-                      />
-                      <Text style={{ color: '#fff', fontWeight: 'bold' }}>
-                        Resetting password...
-                      </Text>
-                    </View>
-                  ) : (
-                    'Reset Password'
-                  )
-                }
-                onPress={handleButtonPress}
-                disabled={loading}
-                colors={['#4F9DED', '#00CFFF']}
-                style={styles.submitButton}
-              />
-            </Animated.View>
+            <TouchableOpacity
+              style={[styles.loginButton, loading && styles.buttonDisabled]}
+              onPress={handleButtonPress}
+              disabled={loading}
+            >
+              {loading ? (
+                <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center' }}>
+                  <ActivityIndicator size="small" color="#fff" style={{ marginRight: 10 }} />
+                  <Text style={{ color: '#fff', fontWeight: 'bold' }}>Resetting password...</Text>
+                </View>
+              ) : (
+                <Text style={styles.buttonText}>Reset Password</Text>
+              )}
+            </TouchableOpacity>
           </View>
         </View>
       </KeyboardAvoidingView>
@@ -232,6 +229,15 @@ const styles = StyleSheet.create({
     paddingTop: 60,
     justifyContent: 'center',
   },
+  logoContainer: {
+    alignItems: 'center',
+    marginBottom: 30,
+  },
+  // Old logo style - commented out
+  // logo: {
+  //   width: 120,
+  //   height: 120,
+  // },
   header: {
     alignItems: 'center',
     marginBottom: 40,
@@ -272,9 +278,22 @@ const styles = StyleSheet.create({
     color: '#9cabba',
     marginBottom: 4,
   },
-  submitButton: {
-    width: '100%',
+  loginButton: {
+    backgroundColor: '#4F9DED',
+    borderRadius: 14,
+    padding: 16,
+    alignItems: 'center',
     marginTop: 24,
+    marginBottom: 24,
+    width: '100%',
+  },
+  buttonDisabled: {
+    opacity: 0.6,
+  },
+  buttonText: {
+    fontSize: 16,
+    fontWeight: 'bold',
+    color: '#fff',
   },
   successContainer: {
     flex: 1,

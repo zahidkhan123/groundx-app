@@ -1,6 +1,6 @@
 // Booking Instructions & Info Section
 
-// path: SportsHub/src/screens/main/BookingFlowScreen.tsx
+// path: Playlio/src/screens/main/BookingFlowScreen.tsx
 import React, { useState, useEffect } from 'react';
 import {
   View,
@@ -11,6 +11,8 @@ import {
   ActivityIndicator,
   Image,
   Modal,
+  TextInput,
+  Linking,
 } from 'react-native';
 import LinearGradient from 'react-native-linear-gradient';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -20,6 +22,7 @@ import { bookingsAPI } from '../../api/bookings';
 import { groundsAPI } from '../../api/grounds';
 import Toast from 'react-native-toast-message';
 import { formatTimeRange12Hour } from '../../utils/timeFormat';
+import { getPaymentMethods, getWhatsAppNumber, PaymentMethod, DEFAULT_PAYMENT_METHODS, DEFAULT_WHATSAPP_NUMBER } from '../../config/paymentMethods';
 
 interface BookingFlowScreenProps {
   navigation: any;
@@ -66,11 +69,38 @@ export default function BookingFlowScreen({
   const [paymentProof, setPaymentProof] = useState<string | null>(null);
   const [paymentProofAsset, setPaymentProofAsset] = useState<any>(null);
   const [paymentProofKey, setPaymentProofKey] = useState<string | null>(null);
+  const [paymentProofUrl, setPaymentProofUrl] = useState<string | null>(null); // Uploaded URL
+  const [paymentProofUploadedKey, setPaymentProofUploadedKey] = useState<string | null>(null); // Uploaded key
+  const [uploadingProof, setUploadingProof] = useState(false); // Track upload status
   const [paymentMethod, setPaymentMethod] = useState<'jazzcash' | 'easypaisa' | 'card' | 'cash'>('jazzcash');
+  const [userNote, setUserNote] = useState<string>('');
   const [calculatedPrice, setCalculatedPrice] = useState<number | null>(slotPrice || null);
   const [slotPriceBreakdown, setSlotPriceBreakdown] = useState<any>(priceBreakdown || null);
   const [transaction, setTransaction] = useState<any>(null);
   const [showProofModal, setShowProofModal] = useState(false);
+  const [paymentMethods, setPaymentMethods] = useState<PaymentMethod[]>(DEFAULT_PAYMENT_METHODS);
+  const [whatsappNumber, setWhatsappNumber] = useState<string>(DEFAULT_WHATSAPP_NUMBER);
+
+  useEffect(() => {
+    // Load payment methods and WhatsApp number from backend config
+    const loadConfig = async () => {
+      try {
+        const [methods, whatsapp] = await Promise.all([
+          getPaymentMethods(),
+          getWhatsAppNumber(),
+        ]);
+        setPaymentMethods(methods);
+        setWhatsappNumber(whatsapp);
+        // Set default payment method to first available
+        if (methods.length > 0) {
+          setPaymentMethod(methods[0].value as any);
+        }
+      } catch (error) {
+        console.warn('Failed to load config, using defaults:', error);
+      }
+    };
+    loadConfig();
+  }, []);
 
   useEffect(() => {
     // If bookingId is provided, load the booking first
@@ -274,6 +304,22 @@ export default function BookingFlowScreen({
     }
   };
 
+  // Calculate total using priceBreakdown from backend (includes all peak pricing)
+  const calculateTotal = () => {
+    // Priority: Use priceBreakdown.finalPrice (backend calculated with peak pricing)
+    if (slotPriceBreakdown?.finalPrice !== undefined) {
+      return slotPriceBreakdown.finalPrice;
+    }
+    // Fallback to calculatedPrice if available
+    if (calculatedPrice !== null && calculatedPrice !== undefined) {
+      return calculatedPrice;
+    }
+    // Last resort: simple calculation (should not happen if backend is working)
+    if (!ground || !endTime || !startTime) return 0;
+    const hours = parseInt(endTime.split(':')[0]) - parseInt(startTime.split(':')[0]);
+    return ground.pricing.basePrice * hours;
+  };
+
   const handleCreateBooking = async () => {
     if (!groundId || !date || !startTime || !endTime) {
       Toast.show({
@@ -284,12 +330,14 @@ export default function BookingFlowScreen({
       return;
     }
 
-    // If online payment method selected, require payment proof
-    if (paymentMethod !== 'cash' && !paymentProof) {
+    // Payment proof is REQUIRED for both cash (pay at venue) and online payment methods
+    if (!paymentProof) {
       Toast.show({
         type: 'error',
         text1: 'Payment Proof Required',
-        text2: 'Please upload payment proof for online payment methods',
+        text2: paymentMethod === 'cash' 
+          ? 'Please upload payment proof for 25% advance payment'
+          : 'Please upload payment proof for online payment methods',
       });
       return;
     }
@@ -300,13 +348,34 @@ export default function BookingFlowScreen({
     try {
       setLoading(true);
       
-      // Step 1: Create booking
+      // Calculate advance amount for pay at venue (25% of total) - REQUIRED
+      const totalAmount = calculateTotal();
+      const advanceAmount = paymentMethod === 'cash' 
+        ? Math.round((totalAmount * 0.25) * 100) / 100 
+        : undefined;
+
+      // Check if payment proof is uploaded (should be uploaded when image was selected)
+      if (paymentProof && !paymentProofUrl) {
+        Toast.show({
+          type: 'error',
+          text1: 'Upload Required',
+          text2: 'Please wait for the payment proof to finish uploading',
+        });
+        setLoading(false);
+        return;
+      }
+
+      // Step 1: Create booking with already uploaded payment proof (if provided)
       const response = await bookingsAPI.createBooking({
         groundId: groundIdString,
         date,
         startTime,
         endTime,
         paymentMethod,
+        advanceAmount: advanceAmount,
+        paymentProof: paymentProofUrl || undefined,
+        paymentProofKey: paymentProofUploadedKey || undefined,
+        userNote: userNote.trim() || undefined,
       });
       
       if (response.success) {
@@ -315,63 +384,38 @@ export default function BookingFlowScreen({
           setTransaction(response.data.transaction);
         }
         
-        // Step 2: If online payment and proof provided, upload proof
-        if (paymentMethod !== 'cash' && paymentProof && response.data.booking) {
-          try {
-            // Upload file to S3 first using upload service
-            const uploadService = require('../../services/uploadService').default;
-            let proofUrl: string;
-            let proofKey: string;
-
-            const assets = paymentProofAsset ? [paymentProofAsset] : null;
-            const uploadResult = await uploadService.uploadImages([paymentProof], 'proofs', assets);
-            
-            if (uploadResult.success && uploadResult.data && uploadResult.data.length > 0) {
-              proofUrl = uploadResult.data[0].url;
-              proofKey = uploadResult.data[0].key;
-            } else {
-              throw new Error(uploadResult.message || 'Upload failed');
-            }
-
-            // Upload proof to booking
-            const proofResponse = await bookingsAPI.uploadProof(response.data.booking._id, {
-              paymentProof: proofUrl,
-              paymentProofKey: proofKey,
-              paymentMethod,
-            });
-
-            if (proofResponse.success) {
-              Toast.show({
-                type: 'success',
-                text1: 'Booking Created',
-                text2: 'Payment proof uploaded. Waiting for admin approval',
-              });
-              navigation.navigate('MyBookings');
-            } else {
-              Toast.show({
-                type: 'warning',
-                text1: 'Booking Created',
-                text2: 'Payment proof upload failed. Please upload it later.',
-              });
-              navigation.navigate('MyBookings');
-            }
-          } catch (uploadError: any) {
-            console.error('Payment proof upload error:', uploadError);
-            Toast.show({
-              type: 'warning',
-              text1: 'Booking Created',
-              text2: 'Payment proof upload failed. Please upload it later.',
-            });
-            navigation.navigate('MyBookings');
-          }
-        } else {
-          // Cash payment - no proof needed
+        // Step 3: Handle success message based on payment method
+        if (paymentMethod === 'cash') {
           Toast.show({
             type: 'success',
             text1: 'Booking Created',
-            text2: 'Pay at venue on arrival',
+            text2: 'Advance payment submitted. Waiting for admin verification',
           });
-          navigation.navigate('MyBookings');
+          // Navigate to MainTabs and then to Bookings tab
+          navigation.reset({
+            index: 0,
+            routes: [{ name: 'MainTabs' as never }],
+          });
+          // Navigate to Bookings tab after reset
+          setTimeout(() => {
+            navigation.navigate('MainTabs', { screen: 'Bookings' });
+          }, 100);
+        } else {
+          // For online payments, booking is created but may need additional proof upload
+          Toast.show({
+            type: 'success',
+            text1: 'Booking Created',
+            text2: 'Payment proof uploaded. Waiting for admin approval',
+          });
+          // Navigate to MainTabs and then to Bookings tab
+          navigation.reset({
+            index: 0,
+            routes: [{ name: 'MainTabs' as never }],
+          });
+          // Navigate to Bookings tab after reset
+          setTimeout(() => {
+            navigation.navigate('MainTabs', { screen: 'Bookings' });
+          }, 100);
         }
       } else {
         Toast.show({
@@ -398,7 +442,7 @@ export default function BookingFlowScreen({
         quality: 0.8,
         includeBase64: false, // We'll use the upload service instead
       },
-      (response) => {
+      async (response) => {
         // Handle user cancellation
         if (response.didCancel) {
           return;
@@ -431,9 +475,44 @@ export default function BookingFlowScreen({
         if (response.assets && response.assets[0]) {
           const asset = response.assets[0];
           if (asset.uri) {
+            // Set local image for preview
             setPaymentProof(asset.uri);
-            setPaymentProofAsset(asset); // Store asset for upload service
+            setPaymentProofAsset(asset);
             setPaymentProofKey(`proofs/${Date.now()}.jpg`);
+            
+            // Upload image immediately
+            try {
+              setUploadingProof(true);
+              const uploadService = require('../../services/uploadService').default;
+              const uploadResult = await uploadService.uploadImages([asset.uri], 'proofs', [asset]);
+              
+              if (uploadResult.success && uploadResult.data && uploadResult.data.length > 0) {
+                setPaymentProofUrl(uploadResult.data[0].url);
+                setPaymentProofUploadedKey(uploadResult.data[0].key);
+                Toast.show({
+                  type: 'success',
+                  text1: 'Image Uploaded',
+                  text2: 'Payment proof uploaded successfully',
+                });
+              } else {
+                throw new Error(uploadResult.message || 'Upload failed');
+              }
+            } catch (uploadError: any) {
+              console.error('Payment proof upload error:', uploadError);
+              Toast.show({
+                type: 'error',
+                text1: 'Upload Failed',
+                text2: uploadError.message || 'Failed to upload payment proof. Please try again.',
+              });
+              // Clear the selected image and uploaded data if upload fails
+              setPaymentProof(null);
+              setPaymentProofAsset(null);
+              setPaymentProofKey(null);
+              setPaymentProofUrl(null);
+              setPaymentProofUploadedKey(null);
+            } finally {
+              setUploadingProof(false);
+            }
           } else {
             Toast.show({
               type: 'error',
@@ -504,7 +583,15 @@ export default function BookingFlowScreen({
           text1: 'Payment Proof Uploaded',
           text2: 'Waiting for admin approval',
         });
-        navigation.navigate('MyBookings');
+        // Navigate to MainTabs and then to Bookings tab
+        navigation.reset({
+          index: 0,
+          routes: [{ name: 'MainTabs' as never }],
+        });
+        // Navigate to Bookings tab after reset
+        setTimeout(() => {
+          navigation.navigate('MainTabs', { screen: 'Bookings' });
+        }, 100);
       } else {
         Toast.show({
           type: 'error',
@@ -523,22 +610,6 @@ export default function BookingFlowScreen({
     } finally {
       setLoading(false);
     }
-  };
-
-  // Calculate total using priceBreakdown from backend (includes all peak pricing)
-  const calculateTotal = () => {
-    // Priority: Use priceBreakdown.finalPrice (backend calculated with peak pricing)
-    if (slotPriceBreakdown?.finalPrice !== undefined) {
-      return slotPriceBreakdown.finalPrice;
-    }
-    // Fallback to calculatedPrice if available
-    if (calculatedPrice !== null && calculatedPrice !== undefined) {
-      return calculatedPrice;
-    }
-    // Last resort: simple calculation (should not happen if backend is working)
-    if (!ground || !endTime || !startTime) return 0;
-    const hours = parseInt(endTime.split(':')[0]) - parseInt(startTime.split(':')[0]);
-    return ground.pricing.basePrice * hours;
   };
 
   if (initialLoading) {
@@ -651,12 +722,7 @@ export default function BookingFlowScreen({
                 <View style={styles.section}>
                   <Text style={styles.sectionTitle}>Payment Method</Text>
                   <View style={styles.paymentMethods}>
-                    {[
-                      { value: 'jazzcash', label: 'JazzCash' },
-                      { value: 'easypaisa', label: 'EasyPaisa' },
-                      { value: 'card', label: 'Card' },
-                      { value: 'cash', label: 'Pay at Venue' },
-                    ].map((method) => (
+                    {paymentMethods.map((method) => (
                       <TouchableOpacity
                         key={method.value}
                         style={[
@@ -665,11 +731,11 @@ export default function BookingFlowScreen({
                         ]}
                         onPress={() => {
                           setPaymentMethod(method.value as any);
-                          // Clear payment proof if switching to cash
-                          if (method.value === 'cash') {
-                            setPaymentProof(null);
-                            setPaymentProofAsset(null);
-                          }
+                          // Clear payment proof and uploaded data when switching payment methods
+                          setPaymentProof(null);
+                          setPaymentProofAsset(null);
+                          setPaymentProofUrl(null);
+                          setPaymentProofUploadedKey(null);
                         }}
                       >
                         <Text
@@ -685,16 +751,96 @@ export default function BookingFlowScreen({
                   </View>
                 </View>
 
-                {/* Payment Proof Upload - Only show for online payment methods */}
-                {paymentMethod !== 'cash' && (
+                {/* WhatsApp Button for Bank Account Details - Show for all payment methods except cash */}
+                {/* {paymentMethod == 'cash' && ( */}
                   <View style={styles.section}>
-                    <Text style={styles.sectionTitle}>Payment Proof</Text>
                     <TouchableOpacity
-                      style={styles.imagePickerButton}
+                      style={styles.whatsappButton}
+                      onPress={() => {
+                        const phoneNumber = whatsappNumber.replace(/[^0-9]/g, '');
+                        Linking.openURL(`whatsapp://send?phone=${phoneNumber}&text=Please provide bank account details for payment`);
+                      }}
+                    >
+                      <Icon name="logo-whatsapp" size={24} color="#25D366" style={styles.whatsappIcon} />
+                      <View style={styles.whatsappButtonContent}>
+                        <Text style={styles.whatsappButtonTitle}>Get Bank Account Details</Text>
+                        <Text style={styles.whatsappButtonText}>
+                          Contact via WhatsApp
+                        </Text>
+                      </View>
+                    </TouchableOpacity>
+                  </View>
+                {/* )} */}
+
+                {/* Advance Payment Info Box for Pay at Venue */}
+                {paymentMethod === 'cash' && (
+                  <View style={[styles.section, styles.advancePaymentBox]}>
+                    <View style={styles.infoBoxHeader}>
+                      <Icon name="information-circle" size={24} color="#00FFA3" />
+                      <Text style={styles.infoBoxTitle}>Pay at Venue - Advance Required</Text>
+                    </View>
+                    <Text style={styles.infoBoxText}>
+                      To confirm your booking, please pay 25% advance and upload payment proof. Admin will verify and approve your booking.
+                    </Text>
+                    <View style={styles.advanceBreakdown}>
+                      <View style={styles.priceRow}>
+                        <Text style={styles.priceLabel}>Total Booking Amount:</Text>
+                        <Text style={styles.priceValue}>PKR {calculateTotal().toFixed(0)}</Text>
+                      </View>
+                      <View style={styles.priceRow}>
+                        <Text style={styles.priceLabel}>Advance Amount (25%):</Text>
+                        <Text style={[styles.priceValue, styles.advanceAmount]}>
+                          PKR {Math.round((calculateTotal() * 0.25) * 100) / 100}
+                        </Text>
+                      </View>
+                      <View style={styles.priceRow}>
+                        <Text style={styles.priceLabel}>Remaining (Pay at Venue):</Text>
+                        <Text style={styles.priceValue}>
+                          PKR {Math.round((calculateTotal() * 0.75) * 100) / 100}
+                        </Text>
+                      </View>
+                    </View>
+                    <View style={styles.warningBox}>
+                      <Icon name="warning-outline" size={16} color="#FFA500" />
+                      <Text style={styles.warningText}>
+                        Booking will be confirmed after admin verification. Advance amount may be non-refundable.
+                      </Text>
+                    </View>
+                  </View>
+                )}
+
+                {/* Payment Proof Upload - Show for both cash (advance) and online payment methods */}
+                {true && (
+                  <View style={styles.section}>
+                    <Text style={styles.sectionTitle}>
+                      {paymentMethod === 'cash' ? 'Advance Payment Proof' : 'Payment Proof'}
+                    </Text>
+                    <Text style={[styles.infoText, { marginBottom: 8 }]}>
+                      {paymentMethod === 'cash' 
+                        ? 'Required: Upload screenshot of your 25% advance payment transaction. Admin will verify and approve your booking.'
+                        : 'Please upload a screenshot or photo of your payment transaction'}
+                    </Text>
+                    <TouchableOpacity
+                      style={[styles.imagePickerButton, uploadingProof && styles.imagePickerButtonDisabled]}
                       onPress={handleImagePicker}
+                      disabled={uploadingProof}
                     >
                       {paymentProof ? (
-                        <Image source={{ uri: paymentProof }} style={styles.proofImage} />
+                        <View style={{ position: 'relative' }}>
+                          <Image source={{ uri: paymentProof }} style={styles.proofImage} />
+                          {uploadingProof && (
+                            <View style={styles.uploadOverlay}>
+                              <ActivityIndicator size="large" color="#00FFA3" />
+                              <Text style={styles.uploadText}>Uploading...</Text>
+                            </View>
+                          )}
+                          {paymentProofUrl && !uploadingProof && (
+                            <View style={[styles.uploadOverlay, styles.uploadSuccess]}>
+                              <Icon name="checkmark-circle" size={32} color="#00FFA3" />
+                              <Text style={styles.uploadText}>Uploaded</Text>
+                            </View>
+                          )}
+                        </View>
                       ) : (
                         <View style={styles.imagePickerPlaceholder}>
                           <Icon name="camera-outline" size={48} color="#666" />
@@ -702,10 +848,47 @@ export default function BookingFlowScreen({
                         </View>
                       )}
                     </TouchableOpacity>
-                    <Text style={[styles.infoText, { marginTop: 8 }]}>
-                      Please upload a screenshot or photo of your payment transaction.
-                      Your booking will be confirmed after admin approval.
+                    {uploadingProof && (
+                      <Text style={[styles.infoText, { marginTop: 8, color: '#00FFA3' }]}>
+                        Uploading payment proof...
+                      </Text>
+                    )}
+                    {paymentProofUrl && !uploadingProof && (
+                      <Text style={[styles.infoText, { marginTop: 8, color: '#00FFA3' }]}>
+                        ✓ Payment proof uploaded successfully
+                      </Text>
+                    )}
+                    {paymentMethod === 'cash' && !uploadingProof && !paymentProofUrl && (
+                      <Text style={[styles.infoText, { marginTop: 8 }]}>
+                        Your booking will be confirmed after verification.
+                      </Text>
+                    )}
+                    {paymentMethod !== 'cash' && !uploadingProof && !paymentProofUrl && (
+                      <Text style={[styles.infoText, { marginTop: 8 }]}>
+                        Your booking will be confirmed after admin approval.
+                      </Text>
+                    )}
+                  </View>
+                )}
+
+                {/* Optional Note Field for Pay at Venue */}
+                {paymentMethod === 'cash' && (
+                  <View style={styles.section}>
+                    <Text style={styles.sectionTitle}>Reference / Note (Optional)</Text>
+                    <Text style={[styles.infoText, { marginBottom: 8 }]}>
+                      Transaction ID, sender name, or any message for ground owner
                     </Text>
+                    <View style={styles.textInputContainer}>
+                      <TextInput
+                        style={styles.textInput}
+                        placeholder="e.g., Transaction ID: 123456, Sender: John Doe"
+                        placeholderTextColor="#666"
+                        value={userNote}
+                        onChangeText={setUserNote}
+                        multiline
+                        maxLength={500}
+                      />
+                    </View>
                   </View>
                 )}
 
@@ -736,7 +919,7 @@ export default function BookingFlowScreen({
               <ActivityIndicator color="#fff" />
             ) : (
               <Text style={styles.buttonText}>
-                {paymentMethod !== 'cash' && !paymentProof 
+                {!paymentProof 
                   ? 'Upload Proof & Confirm' 
                   : 'Confirm Booking'}
               </Text>
@@ -853,11 +1036,26 @@ export default function BookingFlowScreen({
               <View style={styles.section}>
                 <Text style={styles.sectionTitle}>Payment Proof</Text>
                 <TouchableOpacity
-                  style={styles.imagePickerButton}
+                  style={[styles.imagePickerButton, uploadingProof && styles.imagePickerButtonDisabled]}
                   onPress={handleImagePicker}
+                  disabled={uploadingProof}
                 >
                   {paymentProof ? (
-                    <Image source={{ uri: paymentProof }} style={styles.proofImage} />
+                    <View style={{ position: 'relative' }}>
+                      <Image source={{ uri: paymentProof }} style={styles.proofImage} />
+                      {uploadingProof && (
+                        <View style={styles.uploadOverlay}>
+                          <ActivityIndicator size="large" color="#00FFA3" />
+                          <Text style={styles.uploadText}>Uploading...</Text>
+                        </View>
+                      )}
+                      {paymentProofUrl && !uploadingProof && (
+                        <View style={[styles.uploadOverlay, styles.uploadSuccess]}>
+                          <Icon name="checkmark-circle" size={32} color="#00FFA3" />
+                          <Text style={styles.uploadText}>Uploaded</Text>
+                        </View>
+                      )}
+                    </View>
                   ) : (
                     <View style={styles.imagePickerPlaceholder}>
                       <Icon name="camera-outline" size={48} color="#666" />
@@ -868,10 +1066,22 @@ export default function BookingFlowScreen({
               </View>
 
               <View style={styles.section}>
-                <Text style={styles.infoText}>
-                  Please upload a screenshot or photo of your payment transaction.
-                  Your booking will be confirmed after admin approval.
-                </Text>
+                {uploadingProof && (
+                  <Text style={[styles.infoText, { color: '#00FFA3' }]}>
+                    Uploading payment proof...
+                  </Text>
+                )}
+                {paymentProofUrl && !uploadingProof && (
+                  <Text style={[styles.infoText, { color: '#00FFA3' }]}>
+                    ✓ Payment proof uploaded successfully
+                  </Text>
+                )}
+                {!uploadingProof && !paymentProofUrl && (
+                  <Text style={styles.infoText}>
+                    Please upload a screenshot or photo of your payment transaction.
+                    Your booking will be confirmed after admin approval.
+                  </Text>
+                )}
               </View>
             </>
           )}
@@ -1064,6 +1274,9 @@ const styles = StyleSheet.create({
   imagePickerButton: {
     marginTop: 8,
   },
+  imagePickerButtonDisabled: {
+    opacity: 0.6,
+  },
   imagePickerPlaceholder: {
     height: 200,
     backgroundColor: 'rgba(255, 255, 255, 0.05)',
@@ -1083,6 +1296,26 @@ const styles = StyleSheet.create({
     width: '100%',
     height: 200,
     borderRadius: 8,
+  },
+  uploadOverlay: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    bottom: 0,
+    backgroundColor: 'rgba(0, 0, 0, 0.7)',
+    borderRadius: 8,
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  uploadSuccess: {
+    backgroundColor: 'rgba(0, 255, 163, 0.2)',
+  },
+  uploadText: {
+    color: '#FFFFFF',
+    fontSize: 14,
+    fontWeight: '600',
+    marginTop: 8,
   },
   infoText: {
     fontSize: 14,
@@ -1151,5 +1384,95 @@ const styles = StyleSheet.create({
   modalImage: {
     width: '100%',
     height: 400,
+  },
+  advancePaymentBox: {
+    backgroundColor: 'rgba(0, 255, 163, 0.1)',
+    borderRadius: 12,
+    padding: 16,
+    borderWidth: 1,
+    borderColor: 'rgba(0, 255, 163, 0.3)',
+  },
+  infoBoxHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginBottom: 12,
+  },
+  infoBoxTitle: {
+    fontSize: 18,
+    fontWeight: 'bold',
+    color: '#00FFA3',
+    marginLeft: 8,
+  },
+  infoBoxText: {
+    fontSize: 14,
+    color: '#FFFFFF',
+    lineHeight: 20,
+    marginBottom: 16,
+  },
+  advanceBreakdown: {
+    backgroundColor: 'rgba(0, 0, 0, 0.3)',
+    borderRadius: 8,
+    padding: 12,
+    marginBottom: 12,
+  },
+  advanceAmount: {
+    color: '#00FFA3',
+    fontWeight: 'bold',
+  },
+  warningBox: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    backgroundColor: 'rgba(255, 165, 0, 0.1)',
+    borderRadius: 8,
+    padding: 12,
+    borderWidth: 1,
+    borderColor: 'rgba(255, 165, 0, 0.3)',
+  },
+  warningText: {
+    fontSize: 12,
+    color: '#FFA500',
+    marginLeft: 8,
+    flex: 1,
+    lineHeight: 16,
+  },
+  textInputContainer: {
+    backgroundColor: 'rgba(255, 255, 255, 0.05)',
+    borderRadius: 8,
+    borderWidth: 1,
+    borderColor: 'rgba(255, 255, 255, 0.1)',
+  },
+  textInput: {
+    color: '#FFFFFF',
+    fontSize: 14,
+    padding: 12,
+    minHeight: 80,
+    textAlignVertical: 'top',
+  },
+  whatsappButton: {
+    backgroundColor: 'rgba(37, 211, 102, 0.15)',
+    borderWidth: 2,
+    borderColor: '#25D366',
+    borderRadius: 12,
+    padding: 16,
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginBottom: 8,
+  },
+  whatsappIcon: {
+    marginRight: 12,
+  },
+  whatsappButtonContent: {
+    flex: 1,
+  },
+  whatsappButtonTitle: {
+    color: '#25D366',
+    fontSize: 16,
+    fontWeight: 'bold',
+    marginBottom: 4,
+  },
+  whatsappButtonText: {
+    color: '#25D366',
+    fontSize: 14,
+    fontWeight: '500',
   },
 });

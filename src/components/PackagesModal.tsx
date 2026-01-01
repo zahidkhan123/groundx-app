@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useState, useEffect } from "react";
 import {
   View,
   Text,
@@ -9,11 +9,13 @@ import {
   TextInput,
   Alert,
   ActivityIndicator,
+  Linking,
 } from "react-native";
 import { usePackages } from "../hooks/usePackages";
 import { useAuth } from "../context/AuthContext";
 import * as packageService from "../services/packageService";
 import { useCredits } from "../hooks/useCredits";
+import { getPaymentMethods, getWhatsAppNumber, PaymentMethod, DEFAULT_PAYMENT_METHODS, DEFAULT_WHATSAPP_NUMBER } from "../config/paymentMethods";
 
 interface PackagesModalProps {
   visible: boolean;
@@ -31,7 +33,31 @@ export const PackagesModal: React.FC<PackagesModalProps> = ({
   const { refetch: refetchCredits } = useCredits();
   const [selectedPackage, setSelectedPackage] = useState<string | null>(null);
   const [paymentProof, setPaymentProof] = useState("");
+  const [paymentMethod, setPaymentMethod] = useState<string>("jazzcash");
   const [purchasing, setPurchasing] = useState(false);
+  const [paymentMethods, setPaymentMethods] = useState<PaymentMethod[]>(DEFAULT_PAYMENT_METHODS);
+  const [whatsappNumber, setWhatsappNumber] = useState<string>(DEFAULT_WHATSAPP_NUMBER);
+
+  useEffect(() => {
+    // Load payment methods and WhatsApp number from backend config
+    const loadConfig = async () => {
+      try {
+        const [methods, whatsapp] = await Promise.all([
+          getPaymentMethods(),
+          getWhatsAppNumber(),
+        ]);
+        setPaymentMethods(methods);
+        setWhatsappNumber(whatsapp);
+        // Set default payment method to first available
+        if (methods.length > 0) {
+          setPaymentMethod(methods[0].value);
+        }
+      } catch (error) {
+        console.warn('Failed to load config, using defaults:', error);
+      }
+    };
+    loadConfig();
+  }, []);
 
   const handlePurchase = async () => {
     if (!selectedPackage || !token) {
@@ -49,6 +75,7 @@ export const PackagesModal: React.FC<PackagesModalProps> = ({
       Alert.alert("Success", "Purchase request submitted. Waiting for admin approval.");
       setSelectedPackage(null);
       setPaymentProof("");
+      setPaymentMethod("jazzcash");
       refetchCredits();
       onPurchaseSuccess?.();
       onClose();
@@ -124,6 +151,47 @@ export const PackagesModal: React.FC<PackagesModalProps> = ({
 
           {selectedPackage && (
             <View style={styles.paymentSection}>
+              <Text style={styles.paymentLabel}>Payment Method:</Text>
+              <View style={styles.paymentMethodsContainer}>
+                {paymentMethods.map((method) => (
+                  <TouchableOpacity
+                    key={method.value}
+                    style={[
+                      styles.paymentMethodButton,
+                      paymentMethod === method.value && styles.paymentMethodButtonSelected,
+                    ]}
+                    onPress={() => {
+                      setPaymentMethod(method.value);
+                      setPaymentProof("");
+                    }}
+                  >
+                    <Text
+                      style={[
+                        styles.paymentMethodText,
+                        paymentMethod === method.value && styles.paymentMethodTextSelected,
+                      ]}
+                    >
+                      {method.label}
+                    </Text>
+                  </TouchableOpacity>
+                ))}
+              </View>
+
+              {/* WhatsApp Link for Bank Account Details */}
+              {(paymentMethod === "jazzcash" || paymentMethod === "easypaisa" || paymentMethod === "card") && (
+                <TouchableOpacity
+                  style={styles.whatsappButton}
+                  onPress={() => {
+                    const phoneNumber = whatsappNumber.replace(/[^0-9]/g, "");
+                    Linking.openURL(`whatsapp://send?phone=${phoneNumber}&text=Please provide bank account details for payment`);
+                  }}
+                >
+                  <Text style={styles.whatsappButtonText}>
+                    📱 Get Bank Account Details via WhatsApp: {whatsappNumber}
+                  </Text>
+                </TouchableOpacity>
+              )}
+
               <Text style={styles.paymentLabel}>
                 Payment Proof (Optional):
               </Text>
@@ -266,6 +334,48 @@ const styles = StyleSheet.create({
     color: "#fff",
     fontSize: 16,
     fontWeight: "bold",
+  },
+  paymentMethodsContainer: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    gap: 8,
+    marginBottom: 12,
+  },
+  paymentMethodButton: {
+    paddingHorizontal: 16,
+    paddingVertical: 10,
+    borderRadius: 8,
+    backgroundColor: "#f0f0f0",
+    borderWidth: 1,
+    borderColor: "#e0e0e0",
+    marginBottom: 8,
+  },
+  paymentMethodButtonSelected: {
+    backgroundColor: "#e3f2fd",
+    borderColor: "#007AFF",
+  },
+  paymentMethodText: {
+    color: "#000",
+    fontSize: 14,
+    fontWeight: "500",
+  },
+  paymentMethodTextSelected: {
+    color: "#007AFF",
+    fontWeight: "600",
+  },
+  whatsappButton: {
+    backgroundColor: "#e8f5e9",
+    borderWidth: 1,
+    borderColor: "#25D366",
+    borderRadius: 8,
+    padding: 12,
+    marginBottom: 12,
+    alignItems: "center",
+  },
+  whatsappButtonText: {
+    color: "#25D366",
+    fontSize: 14,
+    fontWeight: "600",
   },
 });
 

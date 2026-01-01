@@ -38,11 +38,57 @@ expo.packager.log
 # Misc
 *.keystore
 *.jks
+keystore.properties
+
+keystore.md
 
 # React Native specific
 coverage/
 *.xcworkspace
 *.xcuserdatad
 *.swp
-# End of Selection
+
+# Android Gradle cache and build artifacts
+android/.gradle/
+android/app/.cxx/
+android/.idea/
+android/local.properties
+android/*.iml
+android/app/*.iml
+
+# Android build outputs
+android/app/build/
+android/build/
+android/app/release/
+android/app/debug/
+
+# iOS build artifacts
+ios/Pods/
+ios/build/
+ios/*.xcworkspace
+ios/*.xcuserdata
+ios/DerivedData/
+
+# Ruby/Bundler
+vendor/bundle/
+.bundle/
+
+# CMake build files
+**/.cmake/
+**/CMakeFiles/
+**/CMakeCache.txt
+**/cmake_install.cmake
+**/build.ninja
+**/.ninja_deps
+**/.ninja_log
+**/compile_commands.json
+**/compile_commands.json.bin
+
+# Prefab build artifacts
+**/prefab/
+
+# Documentation files (if not needed in repo)
+LOCATION_PERMISSIONS_SETUP.md
+REBUILD_INSTRUCTIONS.md
+UPDATE_DIALOG_SETUP.md
 ```

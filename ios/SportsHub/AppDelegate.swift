@@ -24,12 +24,27 @@ class AppDelegate: UIResponder, UIApplicationDelegate {
     window = UIWindow(frame: UIScreen.main.bounds)
 
     factory.startReactNative(
-      withModuleName: "SportsHub",
+      withModuleName: "Playlio",
       in: window,
       launchOptions: launchOptions
     )
 
     return true
+  }
+  
+  // Handle URL callbacks for Google Sign-In
+  func application(
+    _ app: UIApplication,
+    open url: URL,
+    options: [UIApplication.OpenURLOptionsKey: Any] = [:]
+  ) -> Bool {
+    // Let React Native handle the URL first
+    if let reactNativeDelegate = reactNativeDelegate {
+      // The Google Sign-In library should handle this automatically
+      // but we return true to indicate we can handle the URL
+      return true
+    }
+    return false
   }
 }
 

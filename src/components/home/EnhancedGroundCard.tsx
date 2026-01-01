@@ -18,6 +18,8 @@ interface EnhancedGroundCardProps {
   onFavoritePress?: (groundId: string) => void;
   isFavorite?: boolean;
   showAvailability?: boolean;
+  cardWidth?: number; // Optional width override for horizontal scrolling
+  showFeaturedChip?: boolean; // Show featured chip instead of favorite button
   // showFavoriteButton?: boolean;
 }
 
@@ -30,9 +32,12 @@ export const EnhancedGroundCard: React.FC<EnhancedGroundCardProps> = ({
   onFavoritePress,
   isFavorite = false,
   showAvailability = true,
+  cardWidth,
+  showFeaturedChip = false,
   // showFavoriteButton = true,
 }) => {
-  const showFavoriteButton = true; // Always show favorite button
+  const showFavoriteButton = !showFeaturedChip; // Show favorite button only if not showing featured chip
+  const isFeatured = (ground as any).isFeatured || false;
   const [favorite, setFavorite] = useState(isFavorite);
   const [loading, setLoading] = useState(false);
   const scaleAnim = new Animated.Value(1);
@@ -81,9 +86,13 @@ export const EnhancedGroundCard: React.FC<EnhancedGroundCardProps> = ({
   const totalReviews = ground.totalReviews ?? 0;
   const hasReviews = totalReviews > 0;
 
+  const containerStyle = cardWidth 
+    ? [styles.container, { width: cardWidth }]
+    : styles.container;
+
   return (
     <TouchableOpacity
-      style={styles.container}
+      style={containerStyle}
       onPress={onPress}
       activeOpacity={0.9}
     >
@@ -91,8 +100,13 @@ export const EnhancedGroundCard: React.FC<EnhancedGroundCardProps> = ({
       <View style={styles.imageContainer}>
         <Image source={{ uri: imageUrl }} style={styles.image} />
         
-        {/* Favorite Icon - Wrapped in View to prevent event bubbling */}
-        {showFavoriteButton && (
+        {/* Featured Chip or Favorite Icon */}
+        {showFeaturedChip && isFeatured ? (
+          <View style={styles.featuredChip}>
+            <Icon name="star" size={12} color="#FFD700" />
+            <Text style={styles.featuredChipText}>Featured</Text>
+          </View>
+        ) : showFavoriteButton ? (
           <View
             style={styles.favoriteButtonContainer}
             onStartShouldSetResponder={() => true}
@@ -114,7 +128,7 @@ export const EnhancedGroundCard: React.FC<EnhancedGroundCardProps> = ({
               </TouchableOpacity>
             </Animated.View>
           </View>
-        )}
+        ) : null}
 
         {/* Rating Badge or New Badge */}
         {hasReviews ? (
@@ -151,11 +165,11 @@ export const EnhancedGroundCard: React.FC<EnhancedGroundCardProps> = ({
         </View>
 
         {/* Review Count */}
-        {hasReviews && (
+        {/* {hasReviews && (
           <Text style={styles.reviewCount}>
             ({totalReviews} {totalReviews === 1 ? 'review' : 'reviews'})
           </Text>
-        )}
+        )} */}
 
         <View style={styles.footer}>
           <View style={{ flexDirection: 'row', alignItems: 'baseline' }}>
@@ -206,6 +220,24 @@ const styles = StyleSheet.create({
   },
   favoriteButtonActive: {
     backgroundColor: 'rgba(0, 255, 163, 0.2)',
+  },
+  featuredChip: {
+    position: 'absolute',
+    top: 8,
+    right: 8,
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: 'rgba(255, 215, 0, 0.9)',
+    paddingHorizontal: 8,
+    paddingVertical: 4,
+    borderRadius: 12,
+    zIndex: 100,
+  },
+  featuredChipText: {
+    fontSize: 10,
+    fontWeight: '700',
+    color: '#000000',
+    marginLeft: 4,
   },
   ratingBadge: {
     position: 'absolute',

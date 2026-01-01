@@ -1,4 +1,4 @@
-// path: SportsHub/src/screens/main/HomeScreenV2.js
+// path: Playlio/src/screens/main/HomeScreenV2.js
 import React, { useState, useCallback, useRef, useEffect } from 'react';
 import {
   SafeAreaView,

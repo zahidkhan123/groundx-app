@@ -8,10 +8,11 @@ import {
   SafeAreaView,
   StatusBar,
   Alert,
-  ActivityIndicator,
   KeyboardAvoidingView,
   Platform,
   ScrollView,
+  ActivityIndicator,
+  // Image, // Commented out - using AnimatedLogo instead
 } from 'react-native';
 import LinearGradient from 'react-native-linear-gradient';
 import { useNavigation, useRoute } from '@react-navigation/native';
@@ -20,9 +21,10 @@ import Icon from 'react-native-vector-icons/Ionicons';
 
 // Add import for SocialLoginButtons
 import SocialLoginButtons from '../../components/SocialLoginButtons';
+import AnimatedLogo from '../../components/AnimatedLogo';
 
 /**
- * Signup Screen - groundlyx
+ * Signup Screen - playlio
  * Signup: email, password, confirmPassword
  */
 export default function SignupScreen() {
@@ -65,7 +67,18 @@ export default function SignupScreen() {
       };
       const response = await register(data);
       if (response.success) {
-        navigation.replace('RoleSelection', { userId: response.data.user._id });
+        // Navigate to OTP verification first (for email + password signup)
+        // OTP sheet will show automatically if user is not verified
+        // After verification, user will be able to access role selection
+        const user = response.data.user;
+        if (user && (user.provider === 'local' || !user.provider) && !user.isVerified) {
+          navigation.navigate('OTPVerification' as never, {
+            email: email,
+          } as never);
+        } else {
+          // For social logins or already verified users, go to role selection
+          navigation.navigate('RoleSelection' as never, { userId: user._id } as never);
+        }
       } else {
         Alert.alert('Error', response.message || 'Signup failed');
       }
@@ -92,6 +105,16 @@ export default function SignupScreen() {
             keyboardShouldPersistTaps="handled"
             showsVerticalScrollIndicator={false}
           >
+            <View style={styles.logoContainer}>
+              {/* <AnimatedLogo size={120} ballSize={24} /> */}
+              {/* Old logo code - commented out
+              <Image
+                source={require('../../assets/images/logo.png')}
+                style={styles.logo}
+                resizeMode="contain"
+              />
+              */}
+            </View>
             <View style={styles.header}>
               <Text style={styles.title}>Sign Up</Text>
               <Text style={styles.subtitle}>Create your account to get started</Text>
@@ -234,6 +257,15 @@ const styles = StyleSheet.create({
     padding: 20,
     paddingTop: 60,
   },
+  logoContainer: {
+    alignItems: 'center',
+    marginBottom: 20,
+  },
+  // Old logo style - commented out
+  // logo: {
+  //   width: 120,
+  //   height: 120,
+  // },
   header: {
     alignItems: 'center',
     marginBottom: 40,

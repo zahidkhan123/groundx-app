@@ -201,3 +201,100 @@ export const sponsorGround = async (groundId: string): Promise<any> => {
   return response.data;
 };
 
+/**
+ * Subscription status interface
+ */
+export interface SubscriptionStatus {
+  isActive: boolean;
+  isExpired: boolean;
+  isInGracePeriod: boolean;
+  gracePeriodEndDate?: string;
+  expiryDate?: string;
+  daysUntilExpiry?: number;
+  daysInGracePeriod?: number;
+  plan: {
+    planType: string;
+    monthlyFee: number;
+    commissionRate: number;
+    expiryDate?: string;
+    isActive: boolean;
+    isInGracePeriod?: boolean;
+    gracePeriodEndDate?: string;
+    cancellationRequestedAt?: string;
+    cancellationEffectiveDate?: string;
+  } | null;
+}
+
+/**
+ * Get subscription status
+ */
+export const getSubscriptionStatus = async (): Promise<SubscriptionStatus> => {
+  try {
+    const response = await api.get('/plans/subscription/status');
+    if (response.data && response.data.success && response.data.data) {
+      return response.data.data;
+    }
+    throw new Error(response.data?.message || 'Failed to get subscription status');
+  } catch (error: any) {
+    console.error('Error getting subscription status:', error);
+    const errorMessage = error.response?.data?.message || error.message || 'Failed to get subscription status';
+    throw new Error(errorMessage);
+  }
+};
+
+/**
+ * Request subscription cancellation
+ */
+export const requestCancellation = async (): Promise<any> => {
+  try {
+    const response = await api.post('/plans/subscription/cancel');
+    return response.data;
+  } catch (error: any) {
+    console.error('Error requesting cancellation:', error);
+    const errorMessage = error.response?.data?.message || error.message || 'Failed to request cancellation';
+    throw new Error(errorMessage);
+  }
+};
+
+/**
+ * Cancel cancellation request
+ */
+export const cancelCancellationRequest = async (): Promise<any> => {
+  try {
+    const response = await api.post('/plans/subscription/cancel-request');
+    return response.data;
+  } catch (error: any) {
+    console.error('Error cancelling cancellation request:', error);
+    const errorMessage = error.response?.data?.message || error.message || 'Failed to cancel cancellation request';
+    throw new Error(errorMessage);
+  }
+};
+
+/**
+ * Reactivate a deactivated ground
+ */
+export const reactivateGround = async (groundId: string): Promise<any> => {
+  try {
+    const response = await api.post('/plans/grounds/reactivate', { groundId });
+    return response.data;
+  } catch (error: any) {
+    console.error('Error reactivating ground:', error);
+    const errorMessage = error.response?.data?.message || error.message || 'Failed to reactivate ground';
+    throw new Error(errorMessage);
+  }
+};
+
+/**
+ * Get ground deactivation info
+ */
+export const getGroundDeactivationInfo = async (groundId: string): Promise<any> => {
+  try {
+    const response = await api.get(`/plans/grounds/${groundId}/deactivation-info`);
+    return response.data;
+  } catch (error: any) {
+    console.error('Error getting ground deactivation info:', error);
+    const errorMessage = error.response?.data?.message || error.message || 'Failed to get ground deactivation info';
+    throw new Error(errorMessage);
+  }
+};
+

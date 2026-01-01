@@ -83,7 +83,7 @@ export const HeroSlider: React.FC = () => {
       setLoading(true);
       const response = await homepageAPI.getBanners();
       if (response.success && response.data) {
-        // Filter out featured_ground banners - they will be shown in FeaturedBanners section
+        // Filter out featured_ground banners - they are now merged into FeaturedGroundList section
         const filteredBanners = response.data.filter(
           (banner) => banner.type !== 'featured_ground'
         );
@@ -109,10 +109,10 @@ export const HeroSlider: React.FC = () => {
       : (banner.groundId as any)?._id || (banner.groundId as any)?.toString();
     
     if (groundId) {
-      navigation.navigate('GroundDetail' as never, { groundId: String(groundId) } as never);
+      (navigation as any).navigate('GroundDetail', { groundId: String(groundId) });
     } else {
       // Navigate to grounds list or search
-      navigation.navigate('GroundsList' as never);
+      (navigation as any).navigate('GroundsList');
     }
   };
 

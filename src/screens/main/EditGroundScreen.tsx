@@ -1,4 +1,4 @@
-// path: SportsHub/src/screens/main/EditGroundScreen.tsx
+// path: Playlio/src/screens/main/EditGroundScreen.tsx
 import React, { useState, useEffect } from 'react';
 import {
   View,
@@ -397,7 +397,9 @@ export default function EditGroundScreen({ navigation, route }: EditGroundScreen
         pricing: {
           basePrice: parseFloat(formData.pricing.basePrice),
           currency: formData.pricing.currency,
-          peakHours: formData.pricing.peakHours.enabled
+          peakHours: formData.pricing.peakHours.enabled &&
+                     formData.pricing.peakHours.start &&
+                     formData.pricing.peakHours.end
             ? {
                 start: formData.pricing.peakHours.start,
                 end: formData.pricing.peakHours.end,
@@ -708,7 +710,7 @@ export default function EditGroundScreen({ navigation, route }: EditGroundScreen
           disabled={loading}
         >
           {loading ? (
-            <ActivityIndicator color="#fff" />
+            <ActivityIndicator color="#000" />
           ) : (
             <Text style={styles.submitButtonText}>Update Ground</Text>
           )}

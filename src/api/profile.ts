@@ -12,13 +12,11 @@ export interface PlayerProfileData {
   city: string;
   phone: string;
   avatar?: string;
-  cnic?: string;
 }
 
 export interface GroundOwnerProfileData {
   ownerName: string;
   phone: string;
-  cnic: string;
   businessName: string;
   groundName: string;
   groundAddress: string;

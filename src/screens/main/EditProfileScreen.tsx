@@ -13,6 +13,7 @@ import {
 import LinearGradient from 'react-native-linear-gradient';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import Ionicons from 'react-native-vector-icons/Ionicons';
+import { launchImageLibrary } from 'react-native-image-picker';
 import { useAuth } from '../../context/AuthContext';
 import Toast from 'react-native-toast-message';
 import api from '../../services/api';
@@ -21,15 +22,107 @@ import { updatePlayerProfile, updateGroundOwnerProfile } from '../../api/profile
 export default function EditProfileScreen({ navigation }: any) {
   const { user, refreshUser } = useAuth();
   const [loading, setLoading] = useState(false);
+  const [uploading, setUploading] = useState(false);
   const [fullName, setFullName] = useState(user?.fullName || user?.name || '');
-  const [profileImage, setProfileImage] = useState(user?.profileImage || '');
+  const [phone, setPhone] = useState(user?.phone || '');
+  const [profileImage, setProfileImage] = useState(user?.profileImage || user?.avatar || '');
 
   useEffect(() => {
     if (user) {
       setFullName(user.fullName || user.name || '');
-      setProfileImage(user.profileImage || '');
+      setPhone(user.phone || '');
+      setProfileImage(user.profileImage || user.avatar || '');
     }
   }, [user]);
+
+  const handleImagePicker = () => {
+    launchImageLibrary(
+      {
+        mediaType: 'photo',
+        quality: 0.8,
+        selectionLimit: 1,
+        includeBase64: false,
+      },
+      async (response) => {
+        if (response.didCancel) {
+          return;
+        }
+
+        if (response.errorCode) {
+          let errorMessage = 'Failed to open image picker';
+          switch (response.errorCode) {
+            case 'permission':
+              errorMessage = 'Permission to access photos was denied. Please enable it in settings.';
+              break;
+            case 'others':
+              errorMessage = response.errorMessage || 'Failed to open image picker';
+              break;
+            default:
+              errorMessage = response.errorMessage || 'An error occurred while selecting image';
+          }
+          Toast.show({
+            type: 'error',
+            text1: 'Image Picker Error',
+            text2: errorMessage,
+          });
+          return;
+        }
+
+        if (response.assets && response.assets.length > 0) {
+          const asset = response.assets[0];
+          
+          if (!asset.uri) {
+            Toast.show({
+              type: 'error',
+              text1: 'Error',
+              text2: 'No image URI found',
+            });
+            return;
+          }
+
+          setUploading(true);
+          try {
+            // Upload image using api instance directly (same pattern as PaymentScreen)
+            const fileName = asset.fileName || asset.uri.split('/').pop() || 'profile-photo.jpg';
+            const contentType = asset.type || 'image/jpeg';
+            
+            // Create FormData for multer upload
+            const formData = new FormData();
+            formData.append('file', {
+              uri: asset.uri,
+              type: contentType,
+              name: fileName,
+            });
+            formData.append('folder', 'avatars');
+
+            // Upload using multer endpoint
+            const uploadResponse = await api.post('/upload/file', formData);
+            
+            if (uploadResponse.status >= 200 && uploadResponse.status < 300 && uploadResponse.data?.success) {
+              const uploadedUrl = uploadResponse.data.data.url;
+              setProfileImage(uploadedUrl);
+              Toast.show({
+                type: 'success',
+                text1: 'Success',
+                text2: 'Profile photo uploaded successfully',
+              });
+            } else {
+              throw new Error(uploadResponse.data?.message || 'Upload failed');
+            }
+          } catch (error: any) {
+            console.error('Error uploading profile image:', error);
+            Toast.show({
+              type: 'error',
+              text1: 'Upload Error',
+              text2: error?.response?.data?.message || error?.message || 'Failed to upload image. Please try again.',
+            });
+          } finally {
+            setUploading(false);
+          }
+        }
+      }
+    );
+  };
 
   const handleSave = async () => {
     if (!fullName.trim()) {
@@ -44,11 +137,12 @@ export default function EditProfileScreen({ navigation }: any) {
     try {
       setLoading(true);
 
-      // Update via auth/profile endpoint (only name and avatar allowed)
+      // Update via auth/profile endpoint
       const response = await api.put('/auth/profile', {
         fullName: fullName.trim(),
-        profileImage: profileImage,
-        avatar: profileImage,
+        phone: phone.trim() || undefined,
+        profileImage: profileImage || undefined,
+        avatar: profileImage || undefined,
       });
 
       if (response.data.success) {
@@ -119,18 +213,17 @@ export default function EditProfileScreen({ navigation }: any) {
             )}
             <TouchableOpacity
               style={styles.changeAvatarButton}
-              onPress={() => {
-                Alert.alert(
-                  'Change Avatar',
-                  'Avatar upload feature coming soon. For now, you can update the image URL.',
-                  [
-                    { text: 'OK' },
-                  ]
-                );
-              }}
+              onPress={handleImagePicker}
+              disabled={uploading}
             >
-              <Ionicons name="camera-outline" size={20} color="#00FFA3" />
-              <Text style={styles.changeAvatarText}>Change Photo</Text>
+              {uploading ? (
+                <ActivityIndicator color="#00FFA3" size="small" />
+              ) : (
+                <>
+                  <Ionicons name="camera-outline" size={20} color="#00FFA3" />
+                  <Text style={styles.changeAvatarText}>Change Photo</Text>
+                </>
+              )}
             </TouchableOpacity>
           </View>
 
@@ -162,24 +255,12 @@ export default function EditProfileScreen({ navigation }: any) {
             <View style={styles.inputGroup}>
               <Text style={styles.label}>Phone</Text>
               <TextInput
-                style={[styles.input, styles.inputDisabled]}
-                value={user?.phone || ''}
-                editable={false}
-                placeholderTextColor="#666"
-              />
-              <Text style={styles.hintText}>Phone cannot be changed</Text>
-            </View>
-
-            <View style={styles.inputGroup}>
-              <Text style={styles.label}>Profile Image URL (Optional)</Text>
-              <TextInput
                 style={styles.input}
-                value={profileImage}
-                onChangeText={setProfileImage}
-                placeholder="Enter image URL"
+                value={phone}
+                onChangeText={setPhone}
+                placeholder="Enter your phone number"
                 placeholderTextColor="#666"
-                autoCapitalize="none"
-                keyboardType="url"
+                keyboardType="phone-pad"
               />
             </View>
           </View>

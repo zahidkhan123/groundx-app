@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo, useRef } from 'react';
+import React, { useState, useEffect, useMemo, useRef, useCallback } from 'react';
 import {
   View,
   Text,
@@ -11,6 +11,10 @@ import {
   Platform,
   FlatList,
   Dimensions,
+  Share,
+  Modal,
+  Pressable,
+  AppState,
 } from 'react-native';
 import { Picker } from '@react-native-picker/picker';
 import DateTimePicker from '@react-native-community/datetimepicker';
@@ -23,8 +27,16 @@ import Toast from 'react-native-toast-message';
 import { useAuth } from '../../context/AuthContext';
 import { formatTime12Hour, formatTimeRange12Hour } from '../../utils/timeFormat';
 import { SlotSelector, TimeSlot } from '../../components/grounds/SlotSelector';
+import { useFocusEffect } from '@react-navigation/native';
 
 const { width: SCREEN_WIDTH } = Dimensions.get('window');
+
+const formatDateLocal = (date: Date): string => {
+  const year = date.getFullYear();
+  const month = String(date.getMonth() + 1).padStart(2, '0');
+  const day = String(date.getDate()).padStart(2, '0');
+  return `${year}-${month}-${day}`;
+};
 
 interface GroundDetailScreenProps {
   navigation: any;
@@ -45,16 +57,205 @@ export default function GroundDetailScreen({
   const [loadingAvailability, setLoadingAvailability] = useState(false);
   const [slotType, setSlotType] = useState<'1h' | '3h' | '4h' | 'whole_day'>('1h');
   const [showDatePicker, setShowDatePicker] = useState(false);
+  const [showSlotTypePicker, setShowSlotTypePicker] = useState(false);
   const [currentImageIndex, setCurrentImageIndex] = useState(0);
   const imageFlatListRef = useRef<FlatList>(null);
+  
+  // Slot Demand Psychology Layer state
+  const sessionIdRef = useRef<string>(`${Date.now()}-${Math.random().toString(36).substring(7)}`);
+  const viewerTrackingIntervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
+  const localHoldExpiresAt = useRef<Map<string, Date>>(new Map()); // Local hold state: key = "start-end"
+  const slotHoldRef = useRef<{ groundId: string; date: string; startTime: string; endTime: string } | null>(null);
 
   useEffect(() => {
     loadGround();
   }, [groundId]);
 
+  // Only refetch on date/slotType change, NOT on slot selection
   useEffect(() => {
     loadAvailability();
   }, [groundId, selectedDate, slotType]);
+
+  // Refetch on screen focus (useFocusEffect)
+  useFocusEffect(
+    useCallback(() => {
+      // Only refetch if we don't have availability data yet
+      if (!availability) {
+        loadAvailability();
+      }
+    }, [availability])
+  );
+
+  // Track viewers for available slots (Slot Demand Psychology Layer)
+  useEffect(() => {
+    if (!availability || !groundId) return;
+
+    const dateStr = formatDateLocal(selectedDate);
+    const availableSlots = timeSlots.filter(s => s.available && s.status === 'available');
+
+    // Track viewers for all available slots
+    const trackViewers = async () => {
+      if (__DEV__) {
+        console.log('👀 Slot Demand: Tracking viewers for', availableSlots.length, 'slots');
+      }
+      for (const slot of availableSlots) {
+        try {
+          await groundsAPI.trackSlotViewer(
+            groundId,
+            dateStr,
+            slot.start,
+            slot.end,
+            sessionIdRef.current
+          );
+          if (__DEV__) {
+            console.log('✅ Tracked viewer for slot:', slot.start, '-', slot.end);
+          }
+        } catch (error) {
+          // Silently fail - viewer tracking is optional
+          if (__DEV__) {
+            console.warn('❌ Failed to track viewer:', error);
+          }
+        }
+      }
+    };
+
+    // Track immediately
+    trackViewers();
+
+    // Track every 30 seconds while viewing
+    viewerTrackingIntervalRef.current = setInterval(trackViewers, 30000);
+
+    return () => {
+      if (viewerTrackingIntervalRef.current) {
+        clearInterval(viewerTrackingIntervalRef.current);
+        viewerTrackingIntervalRef.current = null;
+      }
+
+      // Remove viewer tracking on cleanup
+      const removeViewers = async () => {
+        for (const slot of availableSlots) {
+          try {
+            await groundsAPI.removeSlotViewer(
+              groundId,
+              dateStr,
+              slot.start,
+              slot.end,
+              sessionIdRef.current
+            );
+          } catch (error) {
+            // Silently fail
+          }
+        }
+      };
+      removeViewers();
+    };
+  }, [availability, groundId, selectedDate, timeSlots]);
+
+  // Handle slot selection - create hold (NO REFETCH)
+  const handleSelectSlot = useCallback(async (slot: { start: string; end: string }) => {
+    // Update UI state immediately (no refetch)
+    setSelectedSlot(slot);
+
+    if (!user || !groundId) return;
+
+    const dateStr = formatDateLocal(selectedDate);
+    const slotKey = `${slot.start}-${slot.end}`;
+
+    // Release previous hold locally
+    if (slotHoldRef.current) {
+      const prevKey = `${slotHoldRef.current.startTime}-${slotHoldRef.current.endTime}`;
+      localHoldExpiresAt.current.delete(prevKey);
+      
+      // Release on server (fire and forget, no await)
+      groundsAPI.releaseSlotHold(
+        slotHoldRef.current.groundId,
+        slotHoldRef.current.date,
+        slotHoldRef.current.startTime,
+        slotHoldRef.current.endTime
+      ).catch(() => {}); // Silently fail
+    }
+
+    // Create new hold locally (5 minutes from now)
+    const expiresAt = new Date(Date.now() + 5 * 60 * 1000);
+    localHoldExpiresAt.current.set(slotKey, expiresAt);
+    
+    slotHoldRef.current = {
+      groundId,
+      date: dateStr,
+      startTime: slot.start,
+      endTime: slot.end,
+    };
+
+    // Create hold on server (fire and forget, no await)
+    groundsAPI.createSlotHold(
+      groundId,
+      dateStr,
+      slot.start,
+      slot.end
+    ).catch(() => {}); // Silently fail
+
+    // Force re-render to show hold timer (no refetch)
+    setSelectedSlot({ ...slot });
+  }, [user, groundId, selectedDate]);
+
+  // Handle hold expiration (UI only, no refetch)
+  const handleHoldExpired = useCallback(() => {
+    if (slotHoldRef.current) {
+      const slotKey = `${slotHoldRef.current.startTime}-${slotHoldRef.current.endTime}`;
+      localHoldExpiresAt.current.delete(slotKey);
+      
+      // Release on server (fire and forget)
+      groundsAPI.releaseSlotHold(
+        slotHoldRef.current.groundId,
+        slotHoldRef.current.date,
+        slotHoldRef.current.startTime,
+        slotHoldRef.current.endTime
+      ).catch(() => {});
+      
+      slotHoldRef.current = null;
+      setSelectedSlot(null);
+      // NO REFETCH - just update UI state
+    }
+  }, []);
+
+  // Handle app background - release hold (no refetch on resume)
+  useEffect(() => {
+    const subscription = AppState.addEventListener('change', (nextAppState) => {
+      if (
+        AppState.currentState === 'active' &&
+        nextAppState.match(/inactive|background/)
+      ) {
+        // App went to background - release hold
+        if (slotHoldRef.current) {
+          handleHoldExpired();
+        }
+      }
+    });
+
+    return () => {
+      subscription.remove();
+    };
+  }, [handleHoldExpired]);
+
+  // Cleanup on unmount
+  useEffect(() => {
+    return () => {
+      // Release hold on unmount (fire and forget)
+      if (slotHoldRef.current) {
+        groundsAPI.releaseSlotHold(
+          slotHoldRef.current.groundId,
+          slotHoldRef.current.date,
+          slotHoldRef.current.startTime,
+          slotHoldRef.current.endTime
+        ).catch(() => {});
+      }
+
+      // Clear viewer tracking interval
+      if (viewerTrackingIntervalRef.current) {
+        clearInterval(viewerTrackingIntervalRef.current);
+      }
+    };
+  }, []);
 
   const loadGround = async () => {
     try {
@@ -86,7 +287,7 @@ export default function GroundDetailScreen({
     if (!groundId) return;
     try {
       setLoadingAvailability(true);
-      const dateStr = selectedDate.toISOString().split('T')[0];
+      const dateStr = formatDateLocal(selectedDate);
       let slotDuration: string | undefined;
       if (slotType === '3h') {
         slotDuration = '180';
@@ -101,6 +302,16 @@ export default function GroundDetailScreen({
       const response = await groundsAPI.getAvailability(groundId, dateStr, slotDuration);
 
       if (response.success) {
+        // Debug: Log slotMeta to verify it's coming from backend
+        if (__DEV__) {
+          const slotsWithMeta = response.data.slots?.filter((s: any) => s.slotMeta);
+          if (slotsWithMeta?.length > 0) {
+            console.log('✅ Slot Demand: Found slots with meta:', slotsWithMeta.length);
+            console.log('Sample slotMeta:', slotsWithMeta[0].slotMeta);
+          } else {
+            console.log('⚠️ Slot Demand: No slotMeta in response. Check backend SLOT_DEMAND_ENABLED');
+          }
+        }
         setAvailability(response.data);
         setSelectedSlot(null);
       } else {
@@ -113,8 +324,6 @@ export default function GroundDetailScreen({
         setAvailability(null);
       }
     } catch (error: any) {
-      // Show user-friendly error message if network error occurs
-      // Axios error has typical structure for network errors
       let message = 'Failed to load availability.';
       if (error.code === 'ERR_NETWORK' || error.message === 'Network Error') {
         message = 'Network error. Please check your internet connection.';
@@ -131,7 +340,6 @@ export default function GroundDetailScreen({
         text2: message,
       });
       setAvailability(null);
-      // Still optionally log for developers
       console.error('Failed to load availability:', error);
     } finally {
       setLoadingAvailability(false);
@@ -159,7 +367,7 @@ export default function GroundDetailScreen({
     navigation.navigate('BookingFlow', {
       groundId,
       ground,
-      date: selectedDate.toISOString().split('T')[0],
+      date: formatDateLocal(selectedDate),
       startTime: selectedSlot.start,
       endTime: selectedSlot.end,
       slotPrice: selectedSlotData?.price,
@@ -179,6 +387,16 @@ export default function GroundDetailScreen({
         status: s.status || (s.available ? 'available' : 'booked'),
         price: slotPrice,
         priceBreakdown: s.priceBreakdown,
+        isPeak: s.priceBreakdown && (
+          (s.priceBreakdown.peakHourAdjustments?.length > 0) ||
+          (s.priceBreakdown.peakDayAdjustments?.length > 0)
+        ),
+        slotMeta: s.slotMeta ? {
+          isPopular: s.slotMeta.isPopular,
+          recentBookingAt: s.slotMeta.recentBookingAt,
+          activeViewers: s.slotMeta.activeViewers,
+          holdExpiresAt: s.slotMeta.holdExpiresAt,
+        } : undefined,
       };
     }) || [];
 
@@ -223,23 +441,78 @@ export default function GroundDetailScreen({
           ? ground.ownerId._id.toString() === user._id
           : ground.ownerId.toString() === user._id));
 
+  const generateShareMessage = (): string => {
+    if (!ground) return '';
+
+    const groundName = ground.name || 'Sports Ground';
+    const sportType = ground.sportType || 'Sport';
+    const location = ground.location?.city || '';
+    const shareLink = `https://playlio.app/grounds/${ground._id}`;
+
+    return `🏟️ ${groundName}
+
+${sportType} • ${location}
+
+Check out this amazing sports ground and book your slot!
+
+${shareLink}`;
+  };
+
+  const handleShare = async () => {
+    if (!ground) return;
+
+    try {
+      const shareMessage = generateShareMessage();
+      
+      const result = await Share.share({
+        message: shareMessage,
+        title: `Share ${ground.name}`,
+      });
+
+      if (result.action === Share.sharedAction) {
+        Toast.show({
+          type: 'success',
+          text1: 'Shared!',
+          text2: 'Ground details shared successfully',
+        });
+      }
+    } catch (error: any) {
+      Toast.show({
+        type: 'info',
+        text1: 'Share Unavailable',
+        text2: Platform.OS === 'web' 
+          ? 'Please use your browser\'s share button'
+          : 'Sharing is not available on this device',
+      });
+    }
+  };
+
   return (
     <LinearGradient colors={['#000000', '#0d0d3a', '#1a1a2e']} style={styles.container}>
       <SafeAreaView style={styles.safeArea}>
-        {/* Header with back and edit button */}
+        {/* Header with back, share, and edit button */}
         <View style={styles.header}>
           <TouchableOpacity onPress={() => navigation.goBack()} style={styles.headerButton}>
             <Icon name="arrow-back" size={24} color="#FFFFFF" />
           </TouchableOpacity>
-          {isOwner && (
+          <View style={styles.headerRight}>
             <TouchableOpacity
-              onPress={() => navigation.navigate('EditGround', { groundId: ground._id })}
-              style={styles.editButton}
+              onPress={handleShare}
+              style={styles.shareButton}
+              activeOpacity={0.7}
             >
-              <Icon name="create-outline" size={24} color="#00FFA3" />
-              <Text style={styles.editButtonText}>Edit</Text>
+              <Icon name="share-outline" size={24} color="#FFFFFF" />
             </TouchableOpacity>
-          )}
+            {isOwner && (
+              <TouchableOpacity
+                onPress={() => navigation.navigate('EditGround', { groundId: ground._id })}
+                style={styles.editButton}
+              >
+                <Icon name="create-outline" size={24} color="#00FFA3" />
+                <Text style={styles.editButtonText}>Edit</Text>
+              </TouchableOpacity>
+            )}
+          </View>
         </View>
       <ScrollView style={styles.scrollView} contentContainerStyle={styles.scrollContent}>
         {/* Image Gallery - Slider for more than 2 images */}
@@ -333,8 +606,8 @@ export default function GroundDetailScreen({
                 </Text>
               </View>
             ) : (
-              <View style={styles.newBadgeContainer}>
-                <Text style={styles.newBadgeText}>New Ground</Text>
+              <View style={styles.newBadgeChip}>
+                <Text style={styles.newBadgeChipText}>New</Text>
               </View>
             )}
           </View>
@@ -400,7 +673,10 @@ export default function GroundDetailScreen({
               <Text>Pricing</Text>
             </Text>
             <Text style={styles.price}>
-              <Text>PKR {ground.pricing.basePrice} per hour</Text>
+              <Text>
+                PKR {ground.pricing.basePrice}{' '}
+                <Text style={{ fontSize: 13, color: '#999', fontWeight: 'normal' }}>/hour</Text>
+              </Text>
             </Text>
           </View>
 
@@ -442,10 +718,20 @@ export default function GroundDetailScreen({
                   display={Platform.OS === 'ios' ? 'spinner' : 'default'}
                   minimumDate={new Date()}
                   onChange={(event, date) => {
-                    setShowDatePicker(Platform.OS === 'ios');
-                    if (date && event.type !== 'dismissed') {
-                      setSelectedDate(date);
-                      setSelectedSlot(null);
+                    if (Platform.OS === 'ios') {
+                      if (event.type === 'dismissed') {
+                        setShowDatePicker(false);
+                      } else if (date) {
+                        setSelectedDate(date);
+                        setSelectedSlot(null);
+                        setTimeout(() => setShowDatePicker(false), 300);
+                      }
+                    } else {
+                      setShowDatePicker(false);
+                      if (date && event.type !== 'dismissed') {
+                        setSelectedDate(date);
+                        setSelectedSlot(null);
+                      }
                     }
                   }}
                 />
@@ -456,19 +742,79 @@ export default function GroundDetailScreen({
               <Text style={styles.slotTypeLabel}>
                 <Text>Slot Duration</Text>
               </Text>
-              <View style={styles.pickerContainer}>
-                <Picker
-                  selectedValue={slotType}
-                  onValueChange={(value) => setSlotType(value)}
-                  style={styles.picker}
-                  dropdownIconColor="#00FFA3"
-                >
-                  <Picker.Item label="1 Hour" value="1h" />
-                  <Picker.Item label="3 Hours" value="3h" />
-                  <Picker.Item label="4 Hours" value="4h" />
-                  <Picker.Item label="Whole Day" value="whole_day" />
-                </Picker>
-              </View>
+              {Platform.OS === 'ios' ? (
+                <>
+                  <TouchableOpacity
+                    style={styles.pickerButton}
+                    onPress={() => setShowSlotTypePicker(true)}
+                  >
+                    <Text style={styles.pickerButtonText}>
+                      {slotType === '1h' ? '1 Hour' : 
+                      slotType === '2h' ? '2 Hours' :
+                       slotType === '3h' ? '3 Hours' : 
+                       slotType === '4h' ? '4 Hours' : 
+                       'Whole Day'}
+                    </Text>
+                    <Icon name="chevron-down" size={20} color="#00FFA3" />
+                  </TouchableOpacity>
+                  <Modal
+                    visible={showSlotTypePicker}
+                    transparent={true}
+                    animationType="slide"
+                    onRequestClose={() => setShowSlotTypePicker(false)}
+                  >
+                    <Pressable
+                      style={styles.modalOverlay}
+                      onPress={() => setShowSlotTypePicker(false)}
+                    >
+                      <View style={styles.modalBackdrop} />
+                    </Pressable>
+                    <View style={styles.modalContent}>
+                      <View style={styles.modalHeader}>
+                        <Text style={styles.modalTitle}>Select Slot Duration</Text>
+                        <TouchableOpacity
+                          onPress={() => setShowSlotTypePicker(false)}
+                          style={styles.closeButton}
+                        >
+                          <Icon name="close" size={24} color="#FFFFFF" />
+                        </TouchableOpacity>
+                      </View>
+                      <View style={styles.pickerModalContainer}>
+                        <Picker
+                          selectedValue={slotType}
+                          onValueChange={(value) => {
+                            setSlotType(value);
+                            setTimeout(() => setShowSlotTypePicker(false), 200);
+                          }}
+                          style={styles.pickerModal}
+                          itemStyle={styles.pickerItem}
+                        >
+                          <Picker.Item label="1 Hour" value="1h" />
+                          <Picker.Item label="2 Hours" value="2h" />
+                          <Picker.Item label="3 Hours" value="3h" />
+                          <Picker.Item label="4 Hours" value="4h" />
+                          <Picker.Item label="Whole Day" value="whole_day" />
+                        </Picker>
+                      </View>
+                    </View>
+                  </Modal>
+                </>
+              ) : (
+                <View style={styles.pickerContainer}>
+                  <Picker
+                    selectedValue={slotType}
+                    onValueChange={(value) => setSlotType(value)}
+                    style={styles.picker}
+                    dropdownIconColor="#00FFA3"
+                  >
+                    <Picker.Item label="1 Hour" value="1h" />
+                    <Picker.Item label="2 Hours" value="2h" />
+                    <Picker.Item label="3 Hours" value="3h" />
+                    <Picker.Item label="4 Hours" value="4h" />
+                    <Picker.Item label="Whole Day" value="whole_day" />
+                  </Picker>
+                </View>
+              )}
             </View>
 
             {/* Slots Loader and No Slots found UI */}
@@ -485,23 +831,20 @@ export default function GroundDetailScreen({
                 </View>
               ) : (
                 <SlotSelector
-                  slots={timeSlots.map((slot) => {
-                      const isPeak = slot.priceBreakdown && (
-                        (slot.priceBreakdown.peakHourAdjustments?.length > 0) ||
-                        (slot.priceBreakdown.peakDayAdjustments?.length > 0)
-                      );
-                    return {
+                  slots={timeSlots.map((slot) => ({
                       start: slot.start,
                       end: slot.end,
                       available: slot.available,
                       status: slot.status as 'available' | 'booked' | 'past',
                       price: slot.price,
-                      isPeak,
-                    };
-                  })}
+                      isPeak: slot.isPeak,
+                      slotMeta: slot.slotMeta,
+                    }))}
                   selectedSlot={selectedSlot}
-                  onSelectSlot={setSelectedSlot}
-                  formatTime={(time: string) => <Text>{formatTime12Hour(time)}</Text>}
+                  onSelectSlot={handleSelectSlot}
+                  formatTime={(time: string) => formatTime12Hour(time)}
+                  onHoldExpired={handleHoldExpired}
+                  localHoldExpiresAt={localHoldExpiresAt.current}
                 />
               )}
             </View>
@@ -546,6 +889,16 @@ const styles = StyleSheet.create({
   },
   headerButton: {
     padding: 8,
+  },
+  headerRight: {
+    flexDirection: 'row',
+    alignItems: 'center',
+  },
+  shareButton: {
+    padding: 8,
+    justifyContent: 'center',
+    alignItems: 'center',
+    marginRight: 12,
   },
   editButton: {
     flexDirection: 'row',
@@ -670,18 +1023,27 @@ const styles = StyleSheet.create({
     color: '#999',
     marginLeft: 6,
   },
-  newBadgeContainer: {
-    paddingHorizontal: 12,
-    paddingVertical: 6,
-    backgroundColor: 'rgba(0, 255, 163, 0.2)',
-    borderRadius: 8,
+  // Previous "New Ground" badge style removed for a more minimal chip below
+  newBadgeChip: {
+    paddingHorizontal: 10,
+    paddingVertical: 2,
+    backgroundColor: 'rgba(0, 255, 163, 0.15)',
+    borderRadius: 50,
     borderWidth: 1,
     borderColor: '#00FFA3',
+    alignSelf: 'flex-start',
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginLeft: 4,
+    marginTop: 3,
+    minHeight: 22,
   },
-  newBadgeText: {
-    fontSize: 14,
-    fontWeight: '700',
+  newBadgeChipText: {
+    fontSize: 12,
     color: '#00FFA3',
+    fontWeight: 'bold',
+    letterSpacing: 0.3,
+    textTransform: 'uppercase',
   },
   metaRow: {
     flexDirection: 'row',
@@ -760,6 +1122,61 @@ const styles = StyleSheet.create({
   },
   picker: {
     color: '#FFFFFF',
+  },
+  pickerButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    backgroundColor: 'rgba(255, 255, 255, 0.1)',
+    padding: 12,
+    borderRadius: 8,
+    borderWidth: 1,
+    borderColor: 'rgba(255, 255, 255, 0.1)',
+  },
+  pickerButtonText: {
+    fontSize: 16,
+    color: '#FFFFFF',
+  },
+  modalOverlay: {
+    flex: 1,
+    backgroundColor: 'rgba(0, 0, 0, 0.7)',
+    justifyContent: 'flex-end',
+  },
+  modalBackdrop: {
+    flex: 1,
+  },
+  modalContent: {
+    backgroundColor: '#1a1a2e',
+    borderTopLeftRadius: 24,
+    borderTopRightRadius: 24,
+    paddingBottom: 40,
+    maxHeight: '50%',
+  },
+  modalHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    padding: 20,
+    borderBottomWidth: 1,
+    borderBottomColor: 'rgba(255, 255, 255, 0.1)',
+  },
+  modalTitle: {
+    fontSize: 20,
+    fontWeight: '600',
+    color: '#FFFFFF',
+  },
+  closeButton: {
+    padding: 4,
+  },
+  pickerModalContainer: {
+    paddingVertical: 20,
+  },
+  pickerModal: {
+    height: 200,
+  },
+  pickerItem: {
+    color: '#FFFFFF',
+    fontSize: 18,
   },
   loader: {
     marginVertical: 16,
@@ -954,4 +1371,3 @@ const styles = StyleSheet.create({
     textAlign: 'center',
   },
 });
-

@@ -8,22 +8,39 @@ import {
   ActivityIndicator,
   Alert,
   Image,
+  Linking,
 } from 'react-native';
 import { useNavigation, useRoute } from '@react-navigation/native';
 import { selectPlan, renewPlan, uploadPaymentProof, Plan } from '../../api/plan';
 import { launchImageLibrary, ImagePickerResponse } from 'react-native-image-picker';
-import { uploadFile } from '../../services/uploadService';
-
+import { SafeAreaView } from 'react-native-safe-area-context';
+import LinearGradient from 'react-native-linear-gradient';
+import api from '../../services/api';
+import { getWhatsAppNumber, DEFAULT_WHATSAPP_NUMBER } from '../../config/paymentMethods';
+import Icon from 'react-native-vector-icons/Ionicons';
 export default function PaymentScreen() {
   const navigation = useNavigation();
   const route = useRoute();
   const [loading, setLoading] = useState(false);
   const [uploadingProof, setUploadingProof] = useState(false);
   const [paymentProof, setPaymentProof] = useState<string | null>(null);
+  const [whatsappNumber, setWhatsappNumber] = useState<string>(DEFAULT_WHATSAPP_NUMBER);
   const plan = (route.params as any)?.plan as Plan;
   const isRenewal = (route.params as any)?.isRenewal as boolean;
   const transactionId = (route.params as any)?.transactionId as string;
   const existingTransaction = (route.params as any)?.existingTransaction as boolean;
+
+  useEffect(() => {
+    const loadWhatsAppNumber = async () => {
+      try {
+        const whatsapp = await getWhatsAppNumber();
+        setWhatsappNumber(whatsapp);
+      } catch (error) {
+        console.warn('Failed to load WhatsApp number, using default:', error);
+      }
+    };
+    loadWhatsAppNumber();
+  }, []);
 
   const handleSelectPaymentProof = () => {
     launchImageLibrary(
@@ -43,23 +60,36 @@ export default function PaymentScreen() {
             setUploadingProof(true);
             const asset = response.assets[0];
             
-            // Upload image to server
+            if (!asset.uri) {
+              Alert.alert('Error', 'No image URI found');
+              setUploadingProof(false);
+              return;
+            }
+
+            // Upload image using api instance directly (more reliable, matches VerificationScreen pattern)
+            const fileName = asset.fileName || asset.uri.split('/').pop() || 'payment-proof.jpg';
+            const contentType = asset.type || 'image/jpeg';
+            
+            // Create FormData for multer upload
             const formData = new FormData();
             formData.append('file', {
               uri: asset.uri,
-              type: asset.type || 'image/jpeg',
-              name: asset.fileName || 'payment-proof.jpg',
-            } as any);
+              type: contentType,
+              name: fileName,
+            });
+            formData.append('folder', 'proofs');
 
-            const uploadResponse = await uploadFile(asset.uri || '', 'payments', asset);
+            // Upload using multer endpoint
+            const uploadResponse = await api.post('/upload/file', formData);
             
-            if (uploadResponse?.data?.url) {
-              setPaymentProof(uploadResponse.data.url);
+            if (uploadResponse.status >= 200 && uploadResponse.status < 300 && uploadResponse.data?.success) {
+              const uploadedUrl = uploadResponse.data.data.url;
+              setPaymentProof(uploadedUrl);
               
               // If transaction exists, upload proof immediately
               if (transactionId) {
                 try {
-                  await uploadPaymentProof(transactionId, uploadResponse.url);
+                  await uploadPaymentProof(transactionId, uploadedUrl);
                   Alert.alert(
                     'Success',
                     'Payment proof uploaded successfully. Waiting for admin approval.',
@@ -74,9 +104,15 @@ export default function PaymentScreen() {
                   Alert.alert('Error', error.message || 'Failed to upload payment proof');
                 }
               }
+            } else {
+              throw new Error(uploadResponse.data?.message || 'Upload failed');
             }
           } catch (error: any) {
-            Alert.alert('Error', error.message || 'Failed to upload image');
+            console.error('Payment proof upload error:', error);
+            Alert.alert(
+              'Upload Error', 
+              error?.response?.data?.message || error?.message || 'Failed to upload image. Please try again.'
+            );
           } finally {
             setUploadingProof(false);
           }
@@ -180,12 +216,19 @@ export default function PaymentScreen() {
 
   if (!plan && !isRenewal) {
     return (
-      <View style={styles.errorContainer}>
-        <Text style={styles.errorText}>Plan information not found</Text>
-        <TouchableOpacity onPress={() => navigation.goBack()} style={styles.backButton}>
-          <Text style={styles.backButtonText}>Go Back</Text>
-        </TouchableOpacity>
-      </View>
+      <LinearGradient colors={['#000000', '#0d0d3a', '#1a1a2e']} style={styles.container}>
+        <SafeAreaView style={styles.safeArea}>
+          <View style={styles.errorContainer}>
+            <Text style={styles.errorText}>Plan information not found</Text>
+            <TouchableOpacity 
+              onPress={() => navigation.goBack()} 
+              style={[styles.button, { marginTop: 20, maxWidth: 200 }]}
+            >
+              <Text style={styles.buttonText}>Go Back</Text>
+            </TouchableOpacity>
+          </View>
+        </SafeAreaView>
+      </LinearGradient>
     );
   }
 
@@ -194,270 +237,419 @@ export default function PaymentScreen() {
     : new Date(Date.now() + 30 * 24 * 60 * 60 * 1000);
 
   return (
-    <ScrollView style={styles.container}>
-      <View style={styles.summaryCard}>
-        <Text style={styles.summaryTitle}>
-          {isRenewal ? 'Renew Plan' : 'Plan Summary'}
-        </Text>
+    <LinearGradient colors={['#000000', '#0d0d3a', '#1a1a2e']} style={styles.container}>
+      <SafeAreaView style={styles.safeArea}>
+        <View style={styles.header}>
+          <TouchableOpacity
+            style={styles.backButton}
+            onPress={() => navigation.goBack()}
+          >
+            <Icon name="arrow-back" size={24} color="#FFFFFF" />
+          </TouchableOpacity>
+          <Text style={styles.headerTitle}>
+            {isRenewal ? 'Renew Plan' : 'Plan Payment'}
+          </Text>
+          <View style={styles.headerSpacer} />
+        </View>
 
-        {!isRenewal && (
-          <>
-            <View style={styles.summaryRow}>
-              <Text style={styles.summaryLabel}>Plan</Text>
-              <Text style={styles.summaryValue}>{plan.planType}</Text>
-            </View>
-            <View style={styles.summaryRow}>
-              <Text style={styles.summaryLabel}>Monthly Fee</Text>
-              <Text style={styles.summaryValue}>
-                PKR {plan.monthlyFee.toLocaleString()}
+        <ScrollView style={styles.scrollView} contentContainerStyle={styles.content}>
+          {/* Plan Summary Section */}
+          <View style={styles.section}>
+            <Text style={styles.sectionTitle}>Plan Details</Text>
+            {!isRenewal && (
+              <>
+                <View style={styles.infoRow}>
+                  <Icon name="business" size={20} color="#00FFA3" style={styles.icon} />
+                  <Text style={styles.infoValue}>{plan.planType}</Text>
+                </View>
+                <View style={[styles.infoRow, styles.infoRowSpacing]}>
+                  <Icon name="cash" size={20} color="#00FFA3" style={styles.icon} />
+                  <Text style={styles.infoValue}>
+                    PKR {plan.monthlyFee.toLocaleString()}/month
+                  </Text>
+                </View>
+                <View style={[styles.infoRow, styles.infoRowSpacing]}>
+                  <Icon name="trending-down" size={20} color="#00FFA3" style={styles.icon} />
+                  <Text style={styles.infoValue}>{plan.commissionRate}% Commission</Text>
+                </View>
+              </>
+            )}
+
+            {isRenewal && (
+              <View style={styles.infoRow}>
+                <Icon name="refresh" size={20} color="#00FFA3" style={styles.icon} />
+                <Text style={styles.infoValue}>
+                  PKR {plan?.monthlyFee.toLocaleString() || 'N/A'}
+                </Text>
+              </View>
+            )}
+
+            <View style={[styles.infoRow, styles.infoRowSpacing]}>
+              <Icon name="calendar" size={20} color="#00FFA3" style={styles.icon} />
+              <Text style={styles.infoValue}>
+                Next Billing: {nextBillingDate.toLocaleDateString()}
               </Text>
             </View>
-            <View style={styles.summaryRow}>
-              <Text style={styles.summaryLabel}>Commission Rate</Text>
-              <Text style={styles.summaryValue}>{plan.commissionRate}%</Text>
-            </View>
-          </>
-        )}
-
-        {isRenewal && (
-          <View style={styles.summaryRow}>
-            <Text style={styles.summaryLabel}>Renewal Amount</Text>
-            <Text style={styles.summaryValue}>
-              PKR {plan?.monthlyFee.toLocaleString() || 'N/A'}
-            </Text>
           </View>
-        )}
 
-        <View style={styles.summaryRow}>
-          <Text style={styles.summaryLabel}>Next Billing Date</Text>
-          <Text style={styles.summaryValue}>
-            {nextBillingDate.toLocaleDateString()}
-          </Text>
-        </View>
-      </View>
-
-      {plan && plan.monthlyFee > 0 && (
-        <View style={styles.paymentCard}>
-          <Text style={styles.paymentTitle}>Payment Instructions</Text>
-          <Text style={styles.paymentNote}>
-            Please transfer PKR {plan.monthlyFee.toLocaleString()} to:
-          </Text>
-          <Text style={styles.paymentDetails}>
-            Bank: [Your Bank Name]{'\n'}
-            Account: [Account Number]{'\n'}
-            Or via JazzCash/EasyPaisa: [Mobile Number]
-          </Text>
-          
-          <View style={styles.proofSection}>
-            <Text style={styles.proofTitle}>Upload Payment Proof</Text>
-            {paymentProof ? (
-              <View style={styles.proofContainer}>
-                <Image source={{ uri: paymentProof }} style={styles.proofImage} />
-                <TouchableOpacity
-                  onPress={handleSelectPaymentProof}
-                  style={styles.changeProofButton}
-                >
-                  <Text style={styles.changeProofText}>Change Image</Text>
-                </TouchableOpacity>
+          {/* Pricing Breakdown */}
+          {plan && plan.monthlyFee > 0 && (
+            <View style={styles.section}>
+              <Text style={styles.sectionTitle}>Pricing</Text>
+              <View style={styles.priceRow}>
+                <Text style={styles.priceLabel}>Monthly Fee:</Text>
+                <Text style={styles.priceValue}>
+                  PKR {plan.monthlyFee.toLocaleString()}
+                </Text>
               </View>
-            ) : (
+              <View style={[styles.priceRow, styles.totalRow]}>
+                <Text style={styles.totalLabel}>Total:</Text>
+                <Text style={styles.totalValue}>
+                  PKR {plan.monthlyFee.toLocaleString()}
+                </Text>
+              </View>
+            </View>
+          )}
+
+          {/* WhatsApp Button for Bank Account Details */}
+          {plan && plan.monthlyFee > 0 && (
+            <View style={styles.section}>
               <TouchableOpacity
+                style={styles.whatsappButton}
+                onPress={() => {
+                  const phoneNumber = whatsappNumber.replace(/[^0-9]/g, '');
+                  Linking.openURL(`whatsapp://send?phone=${phoneNumber}&text=Please provide bank account details for payment`);
+                }}
+              >
+                <Icon name="logo-whatsapp" size={24} color="#25D366" style={styles.whatsappIcon} />
+                <View style={styles.whatsappButtonContent}>
+                  <Text style={styles.whatsappButtonTitle}>Get Bank Account Details</Text>
+                  <Text style={styles.whatsappButtonText}>
+                    Contact via WhatsApp
+                  </Text>
+                </View>
+              </TouchableOpacity>
+            </View>
+          )}
+
+          {/* Payment Proof Upload Section */}
+          {plan && plan.monthlyFee > 0 && (
+            <View style={styles.section}>
+              <Text style={styles.sectionTitle}>Payment Proof</Text>
+              <Text style={[styles.infoText, { marginBottom: 8 }]}>
+                Please upload a screenshot or photo of your payment transaction
+              </Text>
+              <TouchableOpacity
+                style={[styles.imagePickerButton, uploadingProof && styles.imagePickerButtonDisabled]}
                 onPress={handleSelectPaymentProof}
-                style={styles.uploadButton}
                 disabled={uploadingProof}
               >
-                {uploadingProof ? (
-                  <ActivityIndicator color="#00CFFF" />
+                {paymentProof ? (
+                  <View style={{ position: 'relative' }}>
+                    <Image source={{ uri: paymentProof }} style={styles.proofImage} />
+                    {uploadingProof && (
+                      <View style={styles.uploadOverlay}>
+                        <ActivityIndicator size="large" color="#00FFA3" />
+                        <Text style={styles.uploadText}>Uploading...</Text>
+                      </View>
+                    )}
+                    {!uploadingProof && (
+                      <View style={[styles.uploadOverlay, styles.uploadSuccess]}>
+                        <Icon name="checkmark-circle" size={32} color="#00FFA3" />
+                        <Text style={styles.uploadText}>Uploaded</Text>
+                      </View>
+                    )}
+                  </View>
                 ) : (
-                  <Text style={styles.uploadButtonText}>
-                    Select Payment Proof Image
-                  </Text>
+                  <View style={styles.imagePickerPlaceholder}>
+                    <Icon name="camera-outline" size={48} color="#666" />
+                    <Text style={styles.imagePickerText}>Tap to select payment proof image</Text>
+                  </View>
                 )}
               </TouchableOpacity>
-            )}
+              {uploadingProof && (
+                <Text style={[styles.infoText, { marginTop: 8, color: '#00FFA3' }]}>
+                  Uploading payment proof...
+                </Text>
+              )}
+              {paymentProof && !uploadingProof && (
+                <Text style={[styles.infoText, { marginTop: 8, color: '#00FFA3' }]}>
+                  ✓ Payment proof uploaded successfully
+                </Text>
+              )}
+              {!paymentProof && !uploadingProof && (
+                <Text style={[styles.infoText, { marginTop: 8 }]}>
+                  Your plan will be activated after admin approval.
+                </Text>
+              )}
+            </View>
+          )}
+
+          {/* Existing Transaction Warning */}
+          {existingTransaction && (
+            <View style={[styles.section, styles.warningBox]}>
+              <Icon name="warning-outline" size={20} color="#FFA500" style={styles.icon} />
+              <Text style={styles.warningText}>
+                You already have a pending transaction for this plan. Upload payment proof to complete your upgrade.
+              </Text>
+            </View>
+          )}
+
+          {/* Submit Button */}
+          <View style={styles.footer}>
+            <TouchableOpacity
+              style={[
+                styles.button,
+                (!paymentProof && plan && plan.monthlyFee > 0) && styles.buttonDisabled,
+                loading && styles.buttonDisabled,
+              ]}
+              onPress={handlePayment}
+              disabled={loading || (!paymentProof && plan && plan.monthlyFee > 0)}
+            >
+              {loading ? (
+                <ActivityIndicator color="#000" />
+              ) : (
+                <Text style={styles.buttonText}>
+                  {plan && plan.monthlyFee === 0
+                    ? 'Activate Free Plan'
+                    : paymentProof
+                    ? 'Submit Payment Proof'
+                    : 'Upload Payment Proof'}
+                </Text>
+              )}
+            </TouchableOpacity>
           </View>
-        </View>
-      )}
-
-      {existingTransaction && (
-        <View style={styles.infoCard}>
-          <Text style={styles.infoText}>
-            ⚠️ You already have a pending transaction for this plan. Upload payment proof to complete your upgrade.
-          </Text>
-        </View>
-      )}
-
-      <TouchableOpacity
-        style={[
-          styles.payButton,
-          (!paymentProof && plan && plan.monthlyFee > 0) && styles.payButtonDisabled,
-        ]}
-        onPress={handlePayment}
-        disabled={loading || (!paymentProof && plan && plan.monthlyFee > 0)}
-      >
-        {loading ? (
-          <ActivityIndicator color="#000" />
-        ) : (
-          <Text style={styles.payButtonText}>
-            {plan && plan.monthlyFee === 0
-              ? 'Activate Free Plan'
-              : paymentProof
-              ? 'Submit Payment Proof'
-              : 'Upload Payment Proof'}
-          </Text>
-        )}
-      </TouchableOpacity>
-    </ScrollView>
+        </ScrollView>
+      </SafeAreaView>
+    </LinearGradient>
   );
 }
 
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#0a0a0a',
   },
-  errorContainer: {
+  safeArea: {
     flex: 1,
-    justifyContent: 'center',
-    alignItems: 'center',
-    backgroundColor: '#0a0a0a',
   },
-  errorText: {
-    color: '#fff',
-    marginBottom: 20,
+  header: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: 16,
+    paddingVertical: 12,
+    borderBottomWidth: 1,
+    borderBottomColor: 'rgba(255, 255, 255, 0.1)',
   },
   backButton: {
-    backgroundColor: '#00CFFF',
-    paddingHorizontal: 20,
-    paddingVertical: 10,
-    borderRadius: 8,
+    width: 40,
+    height: 40,
+    justifyContent: 'center',
+    alignItems: 'center',
   },
-  backButtonText: {
-    color: '#000',
-    fontWeight: 'bold',
-  },
-  summaryCard: {
-    backgroundColor: '#1a1a2e',
-    margin: 20,
-    padding: 20,
-    borderRadius: 12,
-  },
-  summaryTitle: {
-    fontSize: 24,
-    fontWeight: 'bold',
-    color: '#fff',
-    marginBottom: 20,
-  },
-  summaryRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    marginBottom: 16,
-  },
-  summaryLabel: {
-    fontSize: 14,
-    color: '#999',
-  },
-  summaryValue: {
-    fontSize: 16,
-    color: '#fff',
-    fontWeight: 'bold',
-  },
-  paymentCard: {
-    backgroundColor: '#1a1a2e',
-    margin: 20,
-    marginTop: 0,
-    padding: 20,
-    borderRadius: 12,
-  },
-  paymentTitle: {
+  headerTitle: {
     fontSize: 20,
     fontWeight: 'bold',
-    color: '#fff',
-    marginBottom: 12,
+    color: '#FFFFFF',
+    flex: 1,
+    textAlign: 'center',
   },
-  paymentNote: {
-    fontSize: 14,
-    color: '#999',
-    fontStyle: 'italic',
+  headerSpacer: {
+    width: 40,
   },
-  payButton: {
-    backgroundColor: '#00CFFF',
-    margin: 20,
+  scrollView: {
+    flex: 1,
+  },
+  content: {
     padding: 16,
-    borderRadius: 12,
-    alignItems: 'center',
   },
-  payButtonText: {
-    color: '#000',
+  section: {
+    marginBottom: 24,
+  },
+  sectionTitle: {
     fontSize: 18,
     fontWeight: 'bold',
+    color: '#FFFFFF',
+    marginBottom: 8,
   },
-  payButtonDisabled: {
-    opacity: 0.5,
+  infoRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginBottom: 0,
   },
-  proofSection: {
-    marginTop: 20,
+  infoRowSpacing: {
+    marginTop: 12,
   },
-  proofTitle: {
+  icon: {
+    marginRight: 12,
+  },
+  infoValue: {
+    fontSize: 16,
+    color: '#FFFFFF',
+    fontWeight: '600',
+    flex: 1,
+  },
+  priceRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    marginBottom: 8,
+  },
+  priceLabel: {
+    fontSize: 16,
+    color: '#999',
+  },
+  priceValue: {
+    fontSize: 16,
+    color: '#FFFFFF',
+    fontWeight: '600',
+  },
+  totalRow: {
+    marginTop: 12,
+    paddingTop: 12,
+    borderTopWidth: 2,
+    borderTopColor: 'rgba(255, 255, 255, 0.3)',
+  },
+  totalLabel: {
+    fontSize: 22,
+    fontWeight: 'bold',
+    color: '#FFFFFF',
+  },
+  totalValue: {
     fontSize: 16,
     fontWeight: 'bold',
-    color: '#fff',
-    marginBottom: 12,
+    color: '#00FFA3',
+    backgroundColor: 'rgba(0, 255, 163, 0.15)',
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderRadius: 8,
   },
-  proofContainer: {
+  whatsappButton: {
+    backgroundColor: 'rgba(37, 211, 102, 0.15)',
+    borderWidth: 2,
+    borderColor: '#25D366',
+    borderRadius: 12,
+    padding: 16,
+    flexDirection: 'row',
     alignItems: 'center',
+    marginTop: 8,
+  },
+  whatsappIcon: {
+    marginRight: 12,
+  },
+  whatsappButtonContent: {
+    flex: 1,
+  },
+  whatsappButtonTitle: {
+    color: '#25D366',
+    fontSize: 16,
+    fontWeight: 'bold',
+    marginBottom: 4,
+  },
+  whatsappButtonText: {
+    color: '#25D366',
+    fontSize: 14,
+    fontWeight: '500',
+  },
+  imagePickerButton: {
+    marginTop: 8,
+  },
+  imagePickerButtonDisabled: {
+    opacity: 0.6,
+  },
+  imagePickerPlaceholder: {
+    height: 200,
+    backgroundColor: 'rgba(255, 255, 255, 0.05)',
+    borderRadius: 8,
+    justifyContent: 'center',
+    alignItems: 'center',
+    borderWidth: 2,
+    borderColor: '#666',
+    borderStyle: 'dashed',
+  },
+  imagePickerText: {
+    marginTop: 8,
+    fontSize: 14,
+    color: '#999',
   },
   proofImage: {
     width: '100%',
     height: 200,
     borderRadius: 8,
-    marginBottom: 12,
-    resizeMode: 'contain',
-    backgroundColor: '#0a0a0a',
   },
-  changeProofButton: {
-    backgroundColor: '#00CFFF',
-    paddingHorizontal: 16,
-    paddingVertical: 8,
+  uploadOverlay: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    bottom: 0,
+    backgroundColor: 'rgba(0, 0, 0, 0.7)',
     borderRadius: 8,
-  },
-  changeProofText: {
-    color: '#000',
-    fontWeight: 'bold',
-  },
-  uploadButton: {
-    backgroundColor: '#1a1a2e',
-    borderWidth: 2,
-    borderColor: '#00CFFF',
-    borderStyle: 'dashed',
-    padding: 20,
-    borderRadius: 8,
+    justifyContent: 'center',
     alignItems: 'center',
   },
-  uploadButtonText: {
-    color: '#00CFFF',
-    fontSize: 16,
-    fontWeight: 'bold',
+  uploadSuccess: {
+    backgroundColor: 'rgba(0, 255, 163, 0.2)',
   },
-  paymentDetails: {
+  uploadText: {
+    color: '#FFFFFF',
     fontSize: 14,
-    color: '#fff',
+    fontWeight: '600',
     marginTop: 8,
-    lineHeight: 20,
-  },
-  infoCard: {
-    backgroundColor: '#FFD70020',
-    borderWidth: 1,
-    borderColor: '#FFD700',
-    margin: 20,
-    marginTop: 0,
-    padding: 16,
-    borderRadius: 8,
   },
   infoText: {
-    color: '#FFD700',
     fontSize: 14,
+    color: '#999',
     lineHeight: 20,
+  },
+  warningBox: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    backgroundColor: 'rgba(255, 165, 0, 0.1)',
+    borderRadius: 8,
+    padding: 12,
+    borderWidth: 1,
+    borderColor: 'rgba(255, 165, 0, 0.3)',
+  },
+  warningText: {
+    flex: 1,
+    fontSize: 14,
+    color: '#FFA500',
+    lineHeight: 20,
+    marginLeft: 8,
+  },
+  footer: {
+    marginTop: 8,
+    marginBottom: 24,
+  },
+  button: {
+    backgroundColor: '#00FFA3',
+    paddingVertical: 16,
+    borderRadius: 12,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  buttonDisabled: {
+    opacity: 0.5,
+  },
+  buttonText: {
+    color: '#000',
+    fontSize: 18,
+    fontWeight: 'bold',
+  },
+  errorContainer: {
+    flex: 1,
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  errorText: {
+    color: '#fff',
+    fontSize: 16,
+    marginBottom: 20,
+  },
+  backButtonText: {
+    color: '#00FFA3',
+    fontSize: 16,
+    fontWeight: 'bold',
   },
 });
 

@@ -1,4 +1,4 @@
-// path: SportsHub/src/components/reviews/ReviewModal.tsx
+// path: Playlio/src/components/reviews/ReviewModal.tsx
 import React, { useState, useCallback, useMemo, useRef } from 'react';
 import {
   View,

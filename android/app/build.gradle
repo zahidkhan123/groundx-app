@@ -4,6 +4,13 @@ apply plugin: "com.facebook.react"
 
 apply from: file("../../node_modules/react-native-vector-icons/fonts.gradle")
 
+// Load keystore properties if available
+def keystorePropertiesFile = rootProject.file("keystore.properties")
+def keystoreProperties = new Properties()
+if (keystorePropertiesFile.exists()) {
+    keystoreProperties.load(new FileInputStream(keystorePropertiesFile))
+}
+
 /**
  * This is the configuration block to customize your React Native Android app.
  * By default you don't need to apply any configuration, just uncomment the lines you need.
@@ -80,13 +87,22 @@ android {
     buildToolsVersion rootProject.ext.buildToolsVersion
     compileSdk rootProject.ext.compileSdkVersion
 
-    namespace "com.sportshub"
+    namespace "com.playlio"
     defaultConfig {
-        applicationId "com.sportshub"
+        applicationId "com.playlio"
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
         versionCode 1
         versionName "1.0"
+    }
+    
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+    
+    kotlinOptions {
+        jvmTarget = '17'
     }
     signingConfigs {
         debug {
@@ -95,15 +111,44 @@ android {
             keyAlias 'androiddebugkey'
             keyPassword 'android'
         }
+        release {
+            // Try to load from keystore.properties file first
+            if (keystorePropertiesFile.exists()) {
+                def keystoreFile = keystoreProperties['MYAPP_RELEASE_STORE_FILE']
+                if (keystoreFile) {
+                    // Handle absolute paths, relative paths, and files in app directory
+                    def keystorePath
+                    if (keystoreFile.startsWith('/')) {
+                        // Absolute path
+                        keystorePath = keystoreFile
+                    } else if (keystoreFile.startsWith('app/') || keystoreFile.startsWith('./app/')) {
+                        // Path relative to android directory
+                        keystorePath = "../${keystoreFile}"
+                    } else {
+                        // Assume file is in app directory (most common case)
+                        keystorePath = keystoreFile
+                    }
+                    storeFile file(keystorePath)
+                    storePassword keystoreProperties['MYAPP_RELEASE_STORE_PASSWORD']
+                    keyAlias keystoreProperties['MYAPP_RELEASE_KEY_ALIAS']
+                    keyPassword keystoreProperties['MYAPP_RELEASE_KEY_PASSWORD']
+                }
+            }
+            // Fallback to gradle.properties or project properties
+            else if (project.hasProperty('MYAPP_RELEASE_STORE_FILE')) {
+                storeFile file(MYAPP_RELEASE_STORE_FILE)
+                storePassword MYAPP_RELEASE_STORE_PASSWORD
+                keyAlias MYAPP_RELEASE_KEY_ALIAS
+                keyPassword MYAPP_RELEASE_KEY_PASSWORD
+            }
+        }
     }
     buildTypes {
         debug {
             signingConfig signingConfigs.debug
         }
         release {
-            // Caution! In production, you need to generate your own keystore file.
-            // see https://reactnative.dev/docs/signed-apk-android.
-            signingConfig signingConfigs.debug
+            signingConfig signingConfigs.release
             minifyEnabled enableProguardInReleaseBuilds
             proguardFiles getDefaultProguardFile("proguard-android.txt"), "proguard-rules.pro"
         }

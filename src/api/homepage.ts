@@ -104,6 +104,7 @@ export const homepageAPI = {
     maxPrice?: number;
     amenities?: string[];
     search?: string;
+    featured?: boolean;
   }): Promise<{
     success: boolean;
     data: GroundWithDistance[];

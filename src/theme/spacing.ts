@@ -1,5 +1,5 @@
 /**
- * GroundlyX Spacing System
+ * Playlio Spacing System
  * Consistent spacing values for padding, margins, gaps
  */
 

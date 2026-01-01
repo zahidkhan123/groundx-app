@@ -1,4 +1,4 @@
-// path: SportsHub/src/components/reviews/ReviewCard.tsx
+// path: Playlio/src/components/reviews/ReviewCard.tsx
 import React, { useState } from 'react';
 import {
   View,

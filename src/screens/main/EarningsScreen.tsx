@@ -82,14 +82,49 @@ export default function EarningsScreen() {
   }
 
   const { earnings, plan } = planData;
-  const commissionRate = plan.commissionRate;
+  
+  // Safety checks for missing data
+  if (!earnings || !plan) {
+    return (
+      <LinearGradient colors={GRADIENT_COLORS} style={styles.container}>
+        <SafeAreaView style={styles.safeArea}>
+          <View style={styles.header}>
+            <TouchableOpacity
+              onPress={() => navigation.goBack()}
+              style={styles.backButton}
+            >
+              <Icon name="arrow-back" size={24} color="#fff" />
+            </TouchableOpacity>
+            <Text style={styles.headerTitle}>Earnings</Text>
+            <View style={styles.backButton} />
+          </View>
+          <View style={styles.errorContainer}>
+            <Text style={styles.errorText}>Earnings data not available</Text>
+            <TouchableOpacity
+              onPress={loadEarnings}
+              style={styles.retryButton}
+            >
+              <Text style={styles.retryButtonText}>Retry</Text>
+            </TouchableOpacity>
+          </View>
+        </SafeAreaView>
+      </LinearGradient>
+    );
+  }
+
+  const commissionRate = plan.commissionRate || 0;
+  const safeEarnings = {
+    totalEarnings: earnings.totalEarnings || 0,
+    totalCommission: earnings.totalCommission || 0,
+    netEarnings: earnings.netEarnings || 0,
+  };
 
   // Calculate potential savings
   const potentialSavings =
     plan.planType === 'BASIC'
-      ? earnings.totalCommission * (5 / 15) // Could save 5% by upgrading to MEDIUM
+      ? safeEarnings.totalCommission * (5 / 15) // Could save 5% by upgrading to MEDIUM
       : plan.planType === 'MEDIUM'
-      ? earnings.totalCommission * (10 / 10) // Could save 10% by upgrading to ADVANCED
+      ? safeEarnings.totalCommission * (10 / 10) // Could save 10% by upgrading to ADVANCED
       : 0;
 
   return (
@@ -115,23 +150,28 @@ export default function EarningsScreen() {
         <View style={styles.earningsRow}>
           <Text style={styles.earningsLabel}>Gross Earnings</Text>
           <Text style={styles.earningsValue}>
-            PKR {earnings.totalEarnings.toLocaleString()}
+            PKR {safeEarnings.totalEarnings.toLocaleString()}
           </Text>
         </View>
 
         <View style={styles.earningsRow}>
           <Text style={styles.earningsLabel}>App Commission ({commissionRate}%)</Text>
           <Text style={styles.commissionValue}>
-            PKR {earnings.totalCommission.toLocaleString()}
+            PKR {safeEarnings.totalCommission.toLocaleString()}
           </Text>
         </View>
 
         <View style={styles.divider} />
 
         <View style={styles.earningsRow}>
-          <Text style={styles.netEarningsLabel}>Net Payout</Text>
+          <View style={styles.netEarningsLabelContainer}>
+            <Text style={styles.netEarningsLabel}>Net Payout</Text>
+            <Text style={styles.netEarningsSubtext}>
+              (Your take-home amount after commission)
+            </Text>
+          </View>
           <Text style={styles.netEarningsValue}>
-            PKR {earnings.netEarnings.toLocaleString()}
+            PKR {safeEarnings.netEarnings.toLocaleString()}
           </Text>
         </View>
       </View>
@@ -266,10 +306,18 @@ const styles = StyleSheet.create({
     backgroundColor: '#333',
     marginVertical: 16,
   },
+  netEarningsLabelContainer: {
+    flex: 1,
+  },
   netEarningsLabel: {
     fontSize: 18,
     color: '#00FFA3',
     fontWeight: 'bold',
+  },
+  netEarningsSubtext: {
+    fontSize: 12,
+    color: 'rgba(0, 255, 163, 0.7)',
+    marginTop: 2,
   },
   netEarningsValue: {
     fontSize: 24,

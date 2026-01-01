@@ -1,4 +1,4 @@
-// path: SportsHub/src/screens/main/OwnerBookingsScreen.tsx
+// path: Playlio/src/screens/main/OwnerBookingsScreen.tsx
 import React, { useState, useEffect } from 'react';
 import {
   View,
@@ -318,7 +318,9 @@ const styles = StyleSheet.create({
   },
   header: {
     backgroundColor: 'rgba(255, 255, 255, 0.05)',
-    padding: 16,
+    paddingHorizontal: 16,
+    paddingBottom: 16,
+    paddingTop: 0,
     borderBottomWidth: 1,
     borderBottomColor: 'rgba(255, 255, 255, 0.1)',
   },

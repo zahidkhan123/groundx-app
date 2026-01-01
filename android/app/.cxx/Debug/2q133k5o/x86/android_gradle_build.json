@@ -2,16 +2,20 @@
   "buildFiles": [
     "/Users/macbook/Desktop/sportX/SportsHub/node_modules/@react-native-async-storage/async-storage/android/build/generated/source/codegen/jni/CMakeLists.txt",
     "/Users/macbook/Desktop/sportX/SportsHub/node_modules/@react-native-community/datetimepicker/android/build/generated/source/codegen/jni/CMakeLists.txt",
+    "/Users/macbook/Desktop/sportX/SportsHub/node_modules/@react-native-community/geolocation/android/build/generated/source/codegen/jni/CMakeLists.txt",
+    "/Users/macbook/Desktop/sportX/SportsHub/node_modules/@react-native-community/slider/android/src/main/jni/CMakeLists.txt",
+    "/Users/macbook/Desktop/sportX/SportsHub/node_modules/@react-native-documents/picker/android/build/generated/source/codegen/jni/CMakeLists.txt",
+    "/Users/macbook/Desktop/sportX/SportsHub/node_modules/@react-native-documents/viewer/android/build/generated/source/codegen/jni/CMakeLists.txt",
     "/Users/macbook/Desktop/sportX/SportsHub/node_modules/@react-native-google-signin/google-signin/android/build/generated/source/codegen/jni/CMakeLists.txt",
     "/Users/macbook/Desktop/sportX/SportsHub/node_modules/@react-native-picker/picker/android/src/main/jni/CMakeLists.txt",
     "/Users/macbook/Desktop/sportX/SportsHub/node_modules/lottie-react-native/android/build/generated/source/codegen/jni/CMakeLists.txt",
     "/Users/macbook/Desktop/sportX/SportsHub/node_modules/react-native-bootsplash/android/build/generated/source/codegen/jni/CMakeLists.txt",
-    "/Users/macbook/Desktop/sportX/SportsHub/node_modules/react-native-document-picker/android/build/generated/source/codegen/jni/CMakeLists.txt",
     "/Users/macbook/Desktop/sportX/SportsHub/node_modules/react-native-gesture-handler/android/build/generated/source/codegen/jni/CMakeLists.txt",
     "/Users/macbook/Desktop/sportX/SportsHub/node_modules/react-native-image-picker/android/build/generated/source/codegen/jni/CMakeLists.txt",
     "/Users/macbook/Desktop/sportX/SportsHub/node_modules/react-native-reanimated/android/build/generated/source/codegen/jni/CMakeLists.txt",
     "/Users/macbook/Desktop/sportX/SportsHub/node_modules/react-native-safe-area-context/android/src/main/jni/CMakeLists.txt",
     "/Users/macbook/Desktop/sportX/SportsHub/node_modules/react-native-screens/android/src/main/jni/CMakeLists.txt",
+    "/Users/macbook/Desktop/sportX/SportsHub/node_modules/react-native-svg/android/src/main/jni/CMakeLists.txt",
     "/Users/macbook/Desktop/sportX/SportsHub/node_modules/react-native-vector-icons/android/build/generated/source/codegen/jni/CMakeLists.txt",
     "/Users/macbook/Desktop/sportX/SportsHub/node_modules/react-native-worklets/android/build/generated/source/codegen/jni/CMakeLists.txt",
     "/Users/macbook/Desktop/sportX/SportsHub/node_modules/react-native/ReactAndroid/cmake-utils/default-app-setup/CMakeLists.txt"
@@ -37,9 +41,11 @@
       "artifactName": "appmodules",
       "output": "/Users/macbook/Desktop/sportX/SportsHub/android/app/build/intermediates/cxx/Debug/2q133k5o/obj/x86/libappmodules.so",
       "runtimeFiles": [
+        "/Users/macbook/Desktop/sportX/SportsHub/android/app/build/intermediates/cxx/Debug/2q133k5o/obj/x86/libreact_codegen_RNCSlider.so",
         "/Users/macbook/Desktop/sportX/SportsHub/android/app/build/intermediates/cxx/Debug/2q133k5o/obj/x86/libreact_codegen_rnpicker.so",
         "/Users/macbook/Desktop/sportX/SportsHub/android/app/build/intermediates/cxx/Debug/2q133k5o/obj/x86/libreact_codegen_safeareacontext.so",
         "/Users/macbook/Desktop/sportX/SportsHub/android/app/build/intermediates/cxx/Debug/2q133k5o/obj/x86/libreact_codegen_rnscreens.so",
+        "/Users/macbook/Desktop/sportX/SportsHub/android/app/build/intermediates/cxx/Debug/2q133k5o/obj/x86/libreact_codegen_rnsvg.so",
         "/Users/macbook/.gradle/caches/9.0.0/transforms/5fa135f9220cf0ae1e3ee40cd371125b/transformed/fbjni-0.7.0/prefab/modules/fbjni/libs/android.x86/libfbjni.so",
         "/Users/macbook/.gradle/caches/9.0.0/transforms/1e84847373c8b60ddb3f088099977c2a/transformed/react-android-0.82.1-debug/prefab/modules/jsi/libs/android.x86/libjsi.so",
         "/Users/macbook/.gradle/caches/9.0.0/transforms/1e84847373c8b60ddb3f088099977c2a/transformed/react-android-0.82.1-debug/prefab/modules/reactnative/libs/android.x86/libreactnative.so"
@@ -49,6 +55,22 @@
       "toolchain": "toolchain",
       "abi": "x86",
       "artifactName": "react_codegen_RNBootSplashSpec"
+    },
+    "react_codegen_RNCGeolocationSpec::@1b959fcb56e23f7716ba": {
+      "toolchain": "toolchain",
+      "abi": "x86",
+      "artifactName": "react_codegen_RNCGeolocationSpec"
+    },
+    "react_codegen_RNCSlider::@4898bc4726ecf1751b6a": {
+      "toolchain": "toolchain",
+      "abi": "x86",
+      "artifactName": "react_codegen_RNCSlider",
+      "output": "/Users/macbook/Desktop/sportX/SportsHub/android/app/build/intermediates/cxx/Debug/2q133k5o/obj/x86/libreact_codegen_RNCSlider.so",
+      "runtimeFiles": [
+        "/Users/macbook/.gradle/caches/9.0.0/transforms/5fa135f9220cf0ae1e3ee40cd371125b/transformed/fbjni-0.7.0/prefab/modules/fbjni/libs/android.x86/libfbjni.so",
+        "/Users/macbook/.gradle/caches/9.0.0/transforms/1e84847373c8b60ddb3f088099977c2a/transformed/react-android-0.82.1-debug/prefab/modules/jsi/libs/android.x86/libjsi.so",
+        "/Users/macbook/.gradle/caches/9.0.0/transforms/1e84847373c8b60ddb3f088099977c2a/transformed/react-android-0.82.1-debug/prefab/modules/reactnative/libs/android.x86/libreactnative.so"
+      ]
     },
     "react_codegen_RNDateTimePickerCGen::@59b70ddc31ba2f8ef1d2": {
       "toolchain": "toolchain",
@@ -80,10 +102,15 @@
       "abi": "x86",
       "artifactName": "react_codegen_rnasyncstorage"
     },
-    "react_codegen_rndocumentpicker::@1e246c1f1267e461f98b": {
+    "react_codegen_rndocumentpickerCGen::@aac1846a245ca418eb66": {
       "toolchain": "toolchain",
       "abi": "x86",
-      "artifactName": "react_codegen_rndocumentpicker"
+      "artifactName": "react_codegen_rndocumentpickerCGen"
+    },
+    "react_codegen_rndocumentviewerCGen::@4e3c0810c03d40d64b20": {
+      "toolchain": "toolchain",
+      "abi": "x86",
+      "artifactName": "react_codegen_rndocumentviewerCGen"
     },
     "react_codegen_rngesturehandler_codegen::@39f233abcd2c728bc6ec": {
       "toolchain": "toolchain",
@@ -111,6 +138,17 @@
       "abi": "x86",
       "artifactName": "react_codegen_rnscreens",
       "output": "/Users/macbook/Desktop/sportX/SportsHub/android/app/build/intermediates/cxx/Debug/2q133k5o/obj/x86/libreact_codegen_rnscreens.so",
+      "runtimeFiles": [
+        "/Users/macbook/.gradle/caches/9.0.0/transforms/1e84847373c8b60ddb3f088099977c2a/transformed/react-android-0.82.1-debug/prefab/modules/reactnative/libs/android.x86/libreactnative.so",
+        "/Users/macbook/.gradle/caches/9.0.0/transforms/1e84847373c8b60ddb3f088099977c2a/transformed/react-android-0.82.1-debug/prefab/modules/jsi/libs/android.x86/libjsi.so",
+        "/Users/macbook/.gradle/caches/9.0.0/transforms/5fa135f9220cf0ae1e3ee40cd371125b/transformed/fbjni-0.7.0/prefab/modules/fbjni/libs/android.x86/libfbjni.so"
+      ]
+    },
+    "react_codegen_rnsvg::@4f40eb209d0c0b4a3b65": {
+      "toolchain": "toolchain",
+      "abi": "x86",
+      "artifactName": "react_codegen_rnsvg",
+      "output": "/Users/macbook/Desktop/sportX/SportsHub/android/app/build/intermediates/cxx/Debug/2q133k5o/obj/x86/libreact_codegen_rnsvg.so",
       "runtimeFiles": [
         "/Users/macbook/.gradle/caches/9.0.0/transforms/1e84847373c8b60ddb3f088099977c2a/transformed/react-android-0.82.1-debug/prefab/modules/reactnative/libs/android.x86/libreactnative.so",
         "/Users/macbook/.gradle/caches/9.0.0/transforms/1e84847373c8b60ddb3f088099977c2a/transformed/react-android-0.82.1-debug/prefab/modules/jsi/libs/android.x86/libjsi.so",

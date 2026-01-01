@@ -171,36 +171,20 @@ const LoginScreen = () => {
               <Text style={styles.forgotPasswordText}>Forgot Password?</Text>
             </TouchableOpacity>
 
-            <Animated.View style={{ transform: [{ scale: buttonScale }] }}>
-              <GradientButton
-                title={
-                  loading ? (
-                    <View
-                      style={{
-                        flexDirection: 'row',
-                        alignItems: 'center',
-                        justifyContent: 'center',
-                      }}
-                    >
-                      <ActivityIndicator
-                        size="small"
-                        color="#fff"
-                        style={{ marginRight: 10 }}
-                      />
-                      <Text style={{ color: '#fff', fontWeight: 'bold' }}>
-                        Signing in...
-                      </Text>
-                    </View>
-                  ) : (
-                    'Login'
-                  )
-                }
-                onPress={handleButtonPress}
-                disabled={loading}
-                colors={['#4F9DED', '#00CFFF']}
-                style={styles.loginButton}
-              />
-            </Animated.View>
+            <TouchableOpacity
+              style={[styles.loginButton, loading && styles.buttonDisabled]}
+              onPress={handleButtonPress}
+              disabled={loading}
+            >
+              {loading ? (
+                <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center' }}>
+                  <ActivityIndicator size="small" color="#fff" style={{ marginRight: 10 }} />
+                  <Text style={{ color: '#fff', fontWeight: 'bold' }}>Signing in...</Text>
+                </View>
+              ) : (
+                <Text style={styles.buttonText}>Login</Text>
+              )}
+            </TouchableOpacity>
 
             <SocialLoginButtons
               onSuccess={() => {
@@ -264,8 +248,21 @@ const styles = StyleSheet.create({
     fontWeight: '600',
   },
   loginButton: {
-    width: '100%',
+    backgroundColor: '#4F9DED',
+    borderRadius: 14,
+    padding: 16,
+    alignItems: 'center',
+    marginTop: 8,
     marginBottom: 24,
+    width: '100%',
+  },
+  buttonDisabled: {
+    opacity: 0.6,
+  },
+  buttonText: {
+    fontSize: 16,
+    fontWeight: 'bold',
+    color: '#fff',
   },
   registerContainer: {
     flexDirection: 'row',

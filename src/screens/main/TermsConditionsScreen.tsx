@@ -35,12 +35,12 @@ export default function TermsConditionsScreen({ navigation }: any) {
 
           <Text style={styles.sectionTitle}>1. Acceptance of Terms</Text>
           <Text style={styles.text}>
-            By accessing and using GroundlyX, you accept and agree to be bound by the terms and provision of this agreement.
+            By accessing and using Playlio, you accept and agree to be bound by the terms and provision of this agreement.
           </Text>
 
           <Text style={styles.sectionTitle}>2. Use License</Text>
           <Text style={styles.text}>
-            Permission is granted to temporarily use GroundlyX for personal, non-commercial transitory viewing only. This is the grant of a license, not a transfer of title.
+            Permission is granted to temporarily use Playlio for personal, non-commercial transitory viewing only. This is the grant of a license, not a transfer of title.
           </Text>
 
           <Text style={styles.sectionTitle}>3. User Accounts</Text>
@@ -70,7 +70,7 @@ export default function TermsConditionsScreen({ navigation }: any) {
 
           <Text style={styles.sectionTitle}>6. Prohibited Uses</Text>
           <Text style={styles.text}>
-            You may not use GroundlyX:
+            You may not use Playlio:
           </Text>
           <Text style={styles.bulletPoint}>• For any unlawful purpose</Text>
           <Text style={styles.bulletPoint}>• To transmit harmful or malicious code</Text>
@@ -79,7 +79,7 @@ export default function TermsConditionsScreen({ navigation }: any) {
 
           <Text style={styles.sectionTitle}>7. Limitation of Liability</Text>
           <Text style={styles.text}>
-            GroundlyX shall not be liable for any indirect, incidental, special, or consequential damages resulting from your use of the platform.
+            Playlio shall not be liable for any indirect, incidental, special, or consequential damages resulting from your use of the platform.
           </Text>
 
           <Text style={styles.sectionTitle}>8. Changes to Terms</Text>
@@ -89,7 +89,7 @@ export default function TermsConditionsScreen({ navigation }: any) {
 
           <Text style={styles.sectionTitle}>9. Contact Information</Text>
           <Text style={styles.text}>
-            For questions about these Terms & Conditions, please contact us at support@groundlyx.com
+            For questions about these Terms & Conditions, please contact us at support@playlio.co
           </Text>
         </ScrollView>
       </SafeAreaView>

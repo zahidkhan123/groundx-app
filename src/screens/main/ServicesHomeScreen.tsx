@@ -47,7 +47,7 @@ const ServicesHomeScreen: React.FC<ServicesHomeScreenProps> = ({ navigation }) =
       colors={['#000000', '#0d0d3a', '#1a1a2e']}
       style={styles.container}
     >
-      <SafeAreaView style={styles.safeArea} edges={['top']}>
+      {/* <SafeAreaView style={styles.safeArea} edges={['top']}> */}
         <View style={styles.header}>
           <Text style={styles.headerTitle}>Services</Text>
           <Text style={styles.headerSubtitle}>
@@ -83,7 +83,7 @@ const ServicesHomeScreen: React.FC<ServicesHomeScreenProps> = ({ navigation }) =
             </TouchableOpacity>
           ))}
         </ScrollView>
-      </SafeAreaView>
+      {/* </SafeAreaView> */}
     </LinearGradient>
   );
 };

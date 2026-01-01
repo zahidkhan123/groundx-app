@@ -76,11 +76,22 @@ export const AuthProvider = ({ children }) => {
         await AsyncStorage.setItem('refreshToken', refreshToken);
       }
       if (userData) {
-        setUser(userData);
-        await AsyncStorage.setItem('user', JSON.stringify(userData));
+        // Ensure user object has both _id and id for compatibility
+        const normalizedUser = {
+          ...userData,
+          id: userData.id || userData._id,
+          _id: userData._id || userData.id,
+        };
+        setUser(normalizedUser);
+        await AsyncStorage.setItem('user', JSON.stringify(normalizedUser));
       }
 
-      return { success: true };
+      // Return success with isVerified status for navigation handling
+      return { 
+        success: true,
+        isVerified: userData?.isVerified ?? false,
+        user: userData,
+      };
     } catch (error) {
       return {
         success: false,
@@ -190,6 +201,22 @@ export const AuthProvider = ({ children }) => {
     }
   };
 
+  // Update user verification status (called after OTP verification)
+  const updateUserVerification = async (isVerified) => {
+    try {
+      const storedUser = await AsyncStorage.getItem('user');
+      if (storedUser) {
+        const parsedUser = JSON.parse(storedUser);
+        parsedUser.isVerified = isVerified;
+        parsedUser.verifiedAt = isVerified ? new Date().toISOString() : undefined;
+        await AsyncStorage.setItem('user', JSON.stringify(parsedUser));
+        setUser(parsedUser);
+      }
+    } catch (error) {
+      console.error('Error updating user verification:', error);
+    }
+  };
+
   const value = {
     user,
     token,
@@ -199,6 +226,7 @@ export const AuthProvider = ({ children }) => {
     logout,
     loadStoredAuth,
     refreshUser,
+    updateUserVerification,
     isAuthenticated: !!user && !!token,
   };
 

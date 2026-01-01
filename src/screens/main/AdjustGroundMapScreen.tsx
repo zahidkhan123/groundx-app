@@ -1,4 +1,4 @@
-// path: SportsHub/src/screens/main/AdjustGroundMapScreen.tsx
+// path: Playlio/src/screens/main/AdjustGroundMapScreen.tsx
 import React, { useState, useEffect } from 'react';
 import {
   View,

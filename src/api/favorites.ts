@@ -1,4 +1,4 @@
-// path: SportsHub/src/api/favorites.ts
+// path: Playlio/src/api/favorites.ts
 import { api } from '../services/api';
 import { Ground } from './grounds';
 

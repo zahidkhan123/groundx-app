@@ -1,5 +1,5 @@
-// path: SportsHub/src/screens/main/BookingDetailScreen.tsx
-import React, { useState, useEffect } from 'react';
+// path: Playlio/src/screens/main/BookingDetailScreen.tsx
+import React, { useState, useEffect, useRef, useCallback } from 'react';
 import {
   View,
   Text,
@@ -8,16 +8,21 @@ import {
   TouchableOpacity,
   ActivityIndicator,
   Alert,
+  Share,
+  Platform,
+  Linking,
 } from 'react-native';
 import LinearGradient from 'react-native-linear-gradient';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import Icon from 'react-native-vector-icons/Ionicons';
+import { useFocusEffect } from '@react-navigation/native';
 import { bookingsAPI, Booking } from '../../api/bookings';
 import { reviewsAPI, Review } from '../../api/reviews';
 import { ReviewModal } from '../../components/reviews/ReviewModal';
 import { ReviewCard } from '../../components/reviews/ReviewCard';
 import Toast from 'react-native-toast-message';
 import { formatTime12Hour, formatTimeRange12Hour } from '../../utils/timeFormat';
+import { getWhatsAppNumber, DEFAULT_WHATSAPP_NUMBER } from '../../config/paymentMethods';
 
 interface BookingDetailScreenProps {
   navigation: any;
@@ -39,37 +44,62 @@ export default function BookingDetailScreen({
   const [hasOwnerReview, setHasOwnerReview] = useState(false);
   const [canUserReview, setCanUserReview] = useState(false);
   const [canOwnerReview, setCanOwnerReview] = useState(false);
-  console.log("booking",booking)
-  useEffect(() => {
-    loadBooking();
+  const [previousStatus, setPreviousStatus] = useState<string | null>(null);
+  const [whatsappNumber, setWhatsappNumber] = useState<string>(DEFAULT_WHATSAPP_NUMBER);
+  const pollingIntervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
+  const hasNavigatedRef = useRef(false);
+  const isLoadingRef = useRef(false);
+  const hasLoadedOnFocusRef = useRef(false);
+  const loadBookingRef = useRef<(() => Promise<void>) | undefined>(undefined);
+  
+  const loadReviews = useCallback(async () => {
+    try {
+      const response = await reviewsAPI.getBookingReviews(bookingId);
+      if (response.success && response.data) {
+        setUserReview(response.data.userReview || null);
+        setOwnerReview(response.data.ownerReview || null);
+        setHasUserReview(!!response.data.userReview);
+        setHasOwnerReview(!!response.data.ownerReview);
+      }
+    } catch (error: any) {
+      console.error('Error loading reviews:', error);
+    }
   }, [bookingId]);
 
-  const loadBooking = async () => {
+  const loadBooking = useCallback(async () => {
+    // Prevent duplicate calls
+    if (isLoadingRef.current) {
+      return;
+    }
+    
     try {
+      isLoadingRef.current = true;
       setLoading(true);
       const response = await bookingsAPI.getBookingById(bookingId);
       if (response.success) {
         const bookingData = response.data;
         setBooking(bookingData);
         
-        // Load reviews for this booking
-        await loadReviews();
+        // Load reviews for this booking (separate call to avoid dependency issues)
+        // Call loadReviews directly without adding it as dependency to prevent infinite loops
+        try {
+          const reviewsResponse = await reviewsAPI.getBookingReviews(bookingId);
+          if (reviewsResponse.success && reviewsResponse.data) {
+            setUserReview(reviewsResponse.data.userReview || null);
+            setOwnerReview(reviewsResponse.data.ownerReview || null);
+            setHasUserReview(!!reviewsResponse.data.userReview);
+            setHasOwnerReview(!!reviewsResponse.data.ownerReview);
+          }
+        } catch (error: any) {
+          console.error('Error loading reviews:', error);
+        }
         
-        // Check if user can review
+        // Check if user can review - use current state values, not dependencies
         const isUserViewingOwnBooking = !bookingData.user;
         const isOwnerViewing = !!bookingData.user;
         
-        if (isUserViewingOwnBooking && bookingData.status === 'completed' && bookingData.attended) {
-          setCanUserReview(!hasUserReview);
-        } else {
-          setCanUserReview(false);
-        }
-        
-        if (isOwnerViewing && bookingData.status === 'completed') {
-          setCanOwnerReview(!hasOwnerReview);
-        } else {
-          setCanOwnerReview(false);
-        }
+        // We'll update review permissions after reviews are loaded
+        // This will be handled in a separate effect
       } else {
         Toast.show({
           type: 'error',
@@ -87,29 +117,171 @@ export default function BookingDetailScreen({
       navigation.goBack();
     } finally {
       setLoading(false);
+      isLoadingRef.current = false;
     }
-  };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [bookingId]); // Remove navigation from dependencies to prevent unnecessary re-renders
 
-  const loadReviews = async () => {
-    try {
-      const response = await reviewsAPI.getBookingReviews(bookingId);
-      console.log('Reviews API response:', response);
-      if (response.success && response.data) {
-        console.log('Setting reviews:', {
-          userReview: response.data.userReview,
-          ownerReview: response.data.ownerReview,
-        });
-        setUserReview(response.data.userReview || null);
-        setOwnerReview(response.data.ownerReview || null);
-        setHasUserReview(!!response.data.userReview);
-        setHasOwnerReview(!!response.data.ownerReview);
-      } else {
-        console.log('No reviews found or API error:', response);
+  // Store latest loadBooking function in ref
+  loadBookingRef.current = loadBooking;
+
+  // Load booking when bookingId changes or on mount
+  useEffect(() => {
+    loadBooking();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [bookingId]); // Only depend on bookingId, not loadBooking to avoid infinite loops
+
+  // Load WhatsApp number from backend config
+  useEffect(() => {
+    const loadWhatsAppNumber = async () => {
+      try {
+        const whatsapp = await getWhatsAppNumber();
+        setWhatsappNumber(whatsapp);
+      } catch (error) {
+        console.warn('Failed to load WhatsApp number, using default:', error);
       }
-    } catch (error: any) {
-      console.error('Error loading reviews:', error);
+    };
+    loadWhatsAppNumber();
+  }, []);
+
+  // Set up polling when booking status is pending
+  useEffect(() => {
+    // Clear any existing interval first
+    if (pollingIntervalRef.current) {
+      clearInterval(pollingIntervalRef.current);
+      pollingIntervalRef.current = null;
     }
-  };
+
+    // Only set up polling if booking exists and is in pending state
+    if (booking && (booking.status === 'pending_payment' || booking.status === 'pending_confirmation')) {
+      const pollBooking = async () => {
+        // Only poll if not already loading
+        if (!isLoadingRef.current) {
+          try {
+            isLoadingRef.current = true;
+            const response = await bookingsAPI.getBookingById(bookingId);
+            if (response.success) {
+              const bookingData = response.data;
+              setBooking(bookingData);
+              // Load reviews separately - call directly to avoid dependency issues
+              try {
+                const reviewsResponse = await reviewsAPI.getBookingReviews(bookingId);
+                if (reviewsResponse.success && reviewsResponse.data) {
+                  setUserReview(reviewsResponse.data.userReview || null);
+                  setOwnerReview(reviewsResponse.data.ownerReview || null);
+                  setHasUserReview(!!reviewsResponse.data.userReview);
+                  setHasOwnerReview(!!reviewsResponse.data.ownerReview);
+                }
+              } catch (error) {
+                // Silently fail during polling
+                console.error('Error loading reviews during polling:', error);
+              }
+            }
+          } catch (error) {
+            // Silently fail during polling
+            console.error('Polling error:', error);
+          } finally {
+            isLoadingRef.current = false;
+          }
+        }
+      };
+      
+      pollingIntervalRef.current = setInterval(pollBooking, 5000); // Poll every 5 seconds
+    }
+
+    // Cleanup on unmount or when booking status changes
+    return () => {
+      if (pollingIntervalRef.current) {
+        clearInterval(pollingIntervalRef.current);
+        pollingIntervalRef.current = null;
+      }
+    };
+  }, [booking?.status, bookingId]); // Only depend on booking status and bookingId
+
+  // Track initial mount to prevent useFocusEffect from running on first mount
+  const isInitialMountRef = useRef(true);
+
+  // Refresh booking when screen comes into focus (only once, not repeatedly)
+  useFocusEffect(
+    React.useCallback(() => {
+      // Skip on initial mount - the useEffect will handle initial load
+      if (isInitialMountRef.current) {
+        isInitialMountRef.current = false;
+        return;
+      }
+      
+      // Only reload if we haven't loaded on this focus yet and not already loading
+      if (!isLoadingRef.current && !hasLoadedOnFocusRef.current && loadBookingRef.current) {
+        hasLoadedOnFocusRef.current = true;
+        loadBookingRef.current();
+      }
+      
+      // Cleanup function - clear interval when screen loses focus
+      return () => {
+        hasLoadedOnFocusRef.current = false;
+        if (pollingIntervalRef.current) {
+          clearInterval(pollingIntervalRef.current);
+          pollingIntervalRef.current = null;
+        }
+      };
+    }, [bookingId]) // Only depend on bookingId - use ref for loadBooking to avoid re-runs
+  );
+
+  // Check if booking status changed to confirmed and reset navigation
+  useEffect(() => {
+    if (booking && booking.status === 'confirmed' && previousStatus && previousStatus !== 'confirmed' && !hasNavigatedRef.current) {
+      // Booking was just confirmed, clear stack and navigate to MyBookings
+      hasNavigatedRef.current = true;
+      
+      // Clear polling interval
+      if (pollingIntervalRef.current) {
+        clearInterval(pollingIntervalRef.current);
+        pollingIntervalRef.current = null;
+      }
+      
+      Toast.show({
+        type: 'success',
+        text1: 'Booking Confirmed!',
+        text2: 'Your booking has been confirmed',
+      });
+      
+      setTimeout(() => {
+        navigation.reset({
+          index: 0,
+          routes: [{ name: 'MainTabs' as never }],
+        });
+        // Navigate to MyBookings after reset
+        setTimeout(() => {
+          navigation.navigate('MyBookings');
+        }, 100);
+      }, 1500); // Small delay to show the toast
+    }
+    // Update previous status
+    if (booking?.status) {
+      setPreviousStatus(booking.status);
+    }
+  }, [booking?.status, previousStatus, navigation]);
+
+
+  // Update review permissions when reviews or booking status changes
+  useEffect(() => {
+    if (!booking) return;
+    
+    const isUserViewingOwnBooking = !booking.user;
+    const isOwnerViewing = !!booking.user;
+    
+    if (isUserViewingOwnBooking && booking.status === 'completed' && booking.attended) {
+      setCanUserReview(!hasUserReview);
+    } else {
+      setCanUserReview(false);
+    }
+    
+    if (isOwnerViewing && booking.status === 'completed') {
+      setCanOwnerReview(!hasOwnerReview);
+    } else {
+      setCanOwnerReview(false);
+    }
+  }, [booking, hasUserReview, hasOwnerReview]);
 
   const handleCancel = async () => {
     if (!booking) return;
@@ -213,6 +385,66 @@ export default function BookingDetailScreen({
     return `${startTime} – ${endTime}`;
   };
 
+  const generateShareMessage = (): string => {
+    if (!booking) return '';
+
+    // Handle both ground (populated) and groundId (might be populated as object or string)
+    const ground = booking.ground || (typeof booking.groundId === 'object' && booking.groundId !== null ? booking.groundId : null);
+    const groundName = ground?.name || 'Sports Ground';
+    const sportType = ground?.sportType || 'Sport';
+    const date = formatFullDate(booking.date);
+    const timeRange = formatTimeRange12Hour(booking.startTime, booking.endTime);
+    const location = ground?.location?.city || '';
+    
+    // Generate deep link - using ground ID if available, otherwise booking ID
+    const groundId = ground?._id || (typeof booking.groundId === 'string' ? booking.groundId : '');
+    const shareLink = groundId 
+      ? `https://playlio.app/grounds/${groundId}`
+      : `https://playlio.app/bookings/${booking._id}`;
+
+    return `🏟️ ${groundName}
+
+${sportType} • ${date}
+⏰ ${timeRange}
+📍 ${location}
+
+Check it out: ${shareLink}`;
+  };
+
+  const handleShare = async () => {
+    if (!booking) return;
+
+    try {
+      const shareMessage = generateShareMessage();
+      
+      const ground = booking.ground || (typeof booking.groundId === 'object' ? booking.groundId : null);
+      const groundName = ground?.name || 'Booking';
+      
+      const result = await Share.share({
+        message: shareMessage,
+        title: `Share ${groundName}`,
+      });
+
+      if (result.action === Share.sharedAction) {
+        Toast.show({
+          type: 'success',
+          text1: 'Shared!',
+          text2: 'Booking details shared successfully',
+        });
+      }
+      // If dismissed, no action needed
+    } catch (error: any) {
+      // Share is not available (e.g., on web or simulator without share support)
+      Toast.show({
+        type: 'info',
+        text1: 'Share Unavailable',
+        text2: Platform.OS === 'web' 
+          ? 'Please use your browser\'s share button'
+          : 'Sharing is not available on this device',
+      });
+    }
+  };
+
   if (loading) {
     return (
       <LinearGradient colors={['#000000', '#0d0d3a', '#1a1a2e']} style={styles.container}>
@@ -240,7 +472,13 @@ export default function BookingDetailScreen({
             <Icon name="arrow-back" size={24} color="#FFFFFF" />
           </TouchableOpacity>
           <Text style={styles.headerTitle}>Booking Details</Text>
-          <View style={styles.backButton} />
+          <TouchableOpacity
+            style={styles.shareButton}
+            onPress={handleShare}
+            activeOpacity={0.7}
+          >
+            <Icon name="share-outline" size={24} color="#FFFFFF" />
+          </TouchableOpacity>
         </View>
 
         <ScrollView style={styles.scrollView} contentContainerStyle={styles.content}>
@@ -372,14 +610,31 @@ export default function BookingDetailScreen({
           {/* Additional Actions for Owners */}
           <View style={styles.actionsContainer}>
             {booking.status === 'pending_payment' && (
-              <TouchableOpacity
-                style={styles.actionButton}
-                onPress={() =>
-                  navigation.navigate('BookingFlow', { bookingId: booking._id })
-                }
-              >
-                <Text style={styles.actionButtonText}>Upload Payment Proof</Text>
-              </TouchableOpacity>
+              <>
+                {/* WhatsApp Button for Bank Account Details */}
+                {/* Show for all pending payments since there's no online payment */}
+                {(!booking.paymentMethod || booking.paymentMethod !== 'cash') && (
+                  <TouchableOpacity
+                    style={styles.whatsappButton}
+                    onPress={() => {
+                      const phoneNumber = whatsappNumber.replace(/[^0-9]/g, '');
+                      Linking.openURL(`whatsapp://send?phone=${phoneNumber}&text=Please provide bank account details for payment`);
+                    }}
+                  >
+                    <Text style={styles.whatsappButtonText}>
+                      📱 Get Bank Account Details via WhatsApp: {whatsappNumber}
+                    </Text>
+                  </TouchableOpacity>
+                )}
+                <TouchableOpacity
+                  style={styles.actionButton}
+                  onPress={() =>
+                    navigation.navigate('BookingFlow', { bookingId: booking._id })
+                  }
+                >
+                  <Text style={styles.actionButtonText}>Upload Payment Proof</Text>
+                </TouchableOpacity>
+              </>
             )}
             {booking.status === 'confirmed' && booking.user && (
               <TouchableOpacity
@@ -505,6 +760,12 @@ const styles = StyleSheet.create({
     borderBottomColor: 'rgba(255, 255, 255, 0.1)',
   },
   backButton: {
+    width: 40,
+    height: 40,
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  shareButton: {
     width: 40,
     height: 40,
     justifyContent: 'center',
@@ -723,6 +984,20 @@ const styles = StyleSheet.create({
     fontWeight: '600',
     color: '#FFFFFF',
     marginBottom: 8,
+  },
+  whatsappButton: {
+    backgroundColor: 'rgba(37, 211, 102, 0.2)',
+    borderWidth: 1,
+    borderColor: '#25D366',
+    borderRadius: 12,
+    padding: 16,
+    marginBottom: 12,
+    alignItems: 'center',
+  },
+  whatsappButtonText: {
+    color: '#25D366',
+    fontSize: 14,
+    fontWeight: '600',
   },
   loadingContainer: {
     flex: 1,

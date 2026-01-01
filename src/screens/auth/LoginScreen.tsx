@@ -8,12 +8,17 @@ import {
   ScrollView,
   KeyboardAvoidingView,
   Platform,
+  Alert,
+  ActivityIndicator,
+  // Image, // Commented out - using AnimatedLogo instead
 } from 'react-native';
 import LinearGradient from 'react-native-linear-gradient';
+import { useNavigation } from '@react-navigation/native';
 import { useAuth } from '../../context/AuthContext';
-import GradientButton from '../../components/GradientButton';
+import AnimatedLogo from '../../components/AnimatedLogo';
 
-const LoginScreen = ({ navigation }) => {
+const LoginScreen = () => {
+  const navigation = useNavigation<any>();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [loading, setLoading] = useState(false);
@@ -21,16 +26,27 @@ const LoginScreen = ({ navigation }) => {
 
   const handleLogin = async () => {
     if (!email || !password) {
-      alert('Please fill in all fields');
+      Alert.alert('Error', 'Please fill in all fields');
       return;
     }
 
     setLoading(true);
-    const result = await login(email, password);
-    setLoading(false);
+    try {
+      const result = await login(email, password);
+      setLoading(false); // Always clear loading state
+      
+      if (!result.success) {
+        Alert.alert('Login Failed', result.message);
+        return;
+      }
 
-    if (!result.success) {
-      alert(result.message);
+      // If login is successful, RootNavigator will handle navigation
+      // For verified users, it will show MainStack (LoginScreen will be unmounted)
+      // For unverified users, it will navigate to OTPVerification
+      // No need to manually navigate - RootNavigator handles it
+    } catch (error) {
+      setLoading(false);
+      Alert.alert('Error', 'An unexpected error occurred. Please try again.');
     }
   };
 
@@ -41,6 +57,16 @@ const LoginScreen = ({ navigation }) => {
         style={styles.keyboardView}
       >
         <ScrollView contentContainerStyle={styles.scrollContent}>
+          <View style={styles.logoContainer}>
+            {/* <AnimatedLogo size={120} ballSize={24} /> */}
+            {/* Old logo code - commented out
+            <Image
+              source={require('../../assets/images/logo.png')}
+              style={styles.logo}
+              resizeMode="contain"
+            />
+            */}
+          </View>
           <View style={styles.header}>
             <Text style={styles.title}>Welcome Back</Text>
             <Text style={styles.subtitle}>Sign in to continue</Text>
@@ -73,14 +99,20 @@ const LoginScreen = ({ navigation }) => {
               <Text style={styles.forgotPasswordText}>Forgot Password?</Text>
             </TouchableOpacity>
 
-            <GradientButton
-              title={loading ? 'Signing in...' : 'Sign In'}
+            <TouchableOpacity
+              style={[styles.loginButton, loading && styles.buttonDisabled]}
               onPress={handleLogin}
               disabled={loading}
-              loading={loading}
-              loadingText="Signing in..."
-              wrapperStyle={{ padding: 0, marginBottom: 24 }}
-            />
+            >
+              {loading ? (
+                <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center' }}>
+                  <ActivityIndicator size="small" color="#fff" style={{ marginRight: 10 }} />
+                  <Text style={{ color: '#fff', fontWeight: 'bold' }}>Signing in...</Text>
+                </View>
+              ) : (
+                <Text style={styles.buttonText}>Sign In</Text>
+              )}
+            </TouchableOpacity>
 
             <View style={styles.registerContainer}>
               <Text style={styles.registerText}>Don't have an account? </Text>
@@ -107,6 +139,16 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     padding: 20,
   },
+  logoContainer: {
+    alignItems: 'center',
+    marginBottom: 30,
+    marginTop: 20,
+  },
+  // Old logo style - commented out
+  // logo: {
+  //   width: 120,
+  //   height: 120,
+  // },
   header: {
     alignItems: 'center',
     marginBottom: 40,
@@ -145,6 +187,23 @@ const styles = StyleSheet.create({
   forgotPasswordText: {
     color: '#00FFA3',
     fontSize: 14,
+  },
+  loginButton: {
+    backgroundColor: '#4F9DED',
+    borderRadius: 14,
+    padding: 16,
+    alignItems: 'center',
+    marginTop: 8,
+    marginBottom: 24,
+    width: '100%',
+  },
+  buttonDisabled: {
+    opacity: 0.6,
+  },
+  buttonText: {
+    fontSize: 16,
+    fontWeight: 'bold',
+    color: '#fff',
   },
   registerContainer: {
     flexDirection: 'row',

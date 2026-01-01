@@ -33,7 +33,7 @@ export interface AuthResponse {
 }
 
 /**
- * Register new user - groundlyx
+ * Register new user - playlio
  * Signup: email, password, confirmPassword, role
  */
 export const register = async (data: RegisterData): Promise<AuthResponse> => {
@@ -53,7 +53,7 @@ export const register = async (data: RegisterData): Promise<AuthResponse> => {
 };
 
 /**
- * Login user - groundlyx
+ * Login user - playlio
  */
 export const login = async (data: LoginData): Promise<AuthResponse> => {
   const response = await api.post('/auth/simplified/login', data);

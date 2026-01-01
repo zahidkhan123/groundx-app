@@ -260,13 +260,17 @@ const authService = {
    */
   verifyOTP: async (email: string, otp: string): Promise<AuthResponse> => {
     try {
-      console.log('Calling verifyOTP API:', { email, otp });
+      console.log('📞 [authService] Calling verifyOTP API:', { email, otp });
+      console.log('📞 [authService] API base URL:', api.defaults.baseURL);
+      console.log('📞 [authService] Full URL will be:', `${api.defaults.baseURL}/auth/verify-otp`);
+      
       const response = await api.post<AuthResponse>('/auth/verify-otp', {
         email,
         otp,
       });
 
-      console.log('Verify OTP response:', response.data);
+      console.log('✅ [authService] Verify OTP response received:', response.data);
+      console.log('✅ [authService] Response status:', response.status);
 
       // Backend returns 200 with success: true for valid OTP
       if (response.data && response.data.success === true) {

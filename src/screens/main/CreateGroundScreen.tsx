@@ -1,4 +1,4 @@
-// path: SportsHub/src/screens/main/CreateGroundScreen.tsx
+// path: Playlio/src/screens/main/CreateGroundScreen.tsx
 import React, { useState, useEffect } from 'react';
 import {
   View,
@@ -11,6 +11,8 @@ import {
   ActivityIndicator,
   Image,
   Platform,
+  Modal,
+  Pressable,
 } from 'react-native';
 import LinearGradient from 'react-native-linear-gradient';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -167,13 +169,58 @@ function PeakHourRuleForm({ initialData, onSubmit, onCancel, loading }: PeakHour
         <Icon name="time-outline" size={20} color="#00FFA3" />
       </TouchableOpacity>
       {showStartTimePicker && (
+        <>
+          {Platform.OS === 'ios' && (
+            <Modal
+              visible={showStartTimePicker}
+              transparent={true}
+              animationType="slide"
+              onRequestClose={() => setShowStartTimePicker(false)}
+            >
+              <Pressable
+                style={styles.timePickerModalOverlay}
+                onPress={() => setShowStartTimePicker(false)}
+              >
+                <View style={styles.timePickerModalBackdrop} />
+              </Pressable>
+              <SafeAreaView style={styles.timePickerModalContainer} edges={['bottom']}>
+                <View style={styles.timePickerModal}>
+                  <View style={styles.timePickerHeader}>
+                    <TouchableOpacity
+                      onPress={() => setShowStartTimePicker(false)}
+                      style={styles.timePickerCancelButton}
+                    >
+                      <Text style={styles.timePickerCancelText}>Cancel</Text>
+                    </TouchableOpacity>
+                    <Text style={styles.timePickerTitle}>Select Start Time</Text>
+                    <TouchableOpacity
+                      onPress={() => setShowStartTimePicker(false)}
+                      style={styles.timePickerDoneButton}
+                    >
+                      <Text style={styles.timePickerDoneText}>Done</Text>
+                    </TouchableOpacity>
+                  </View>
         <DateTimePicker
           value={startTimeDate}
           mode="time"
           is24Hour={false}
-          display={Platform.OS === 'ios' ? 'spinner' : 'default'}
+                    display="spinner"
           onChange={handleStartTimeChange}
         />
+                </View>
+              </SafeAreaView>
+            </Modal>
+          )}
+          {Platform.OS === 'android' && (
+            <DateTimePicker
+              value={startTimeDate}
+              mode="time"
+              is24Hour={false}
+              display="default"
+              onChange={handleStartTimeChange}
+            />
+          )}
+        </>
       )}
       
       <Text style={styles.label}>End Time</Text>
@@ -187,13 +234,58 @@ function PeakHourRuleForm({ initialData, onSubmit, onCancel, loading }: PeakHour
         <Icon name="time-outline" size={20} color="#00FFA3" />
       </TouchableOpacity>
       {showEndTimePicker && (
+        <>
+          {Platform.OS === 'ios' && (
+            <Modal
+              visible={showEndTimePicker}
+              transparent={true}
+              animationType="slide"
+              onRequestClose={() => setShowEndTimePicker(false)}
+            >
+              <Pressable
+                style={styles.timePickerModalOverlay}
+                onPress={() => setShowEndTimePicker(false)}
+              >
+                <View style={styles.timePickerModalBackdrop} />
+              </Pressable>
+              <SafeAreaView style={styles.timePickerModalContainer} edges={['bottom']}>
+                <View style={styles.timePickerModal}>
+                  <View style={styles.timePickerHeader}>
+                    <TouchableOpacity
+                      onPress={() => setShowEndTimePicker(false)}
+                      style={styles.timePickerCancelButton}
+                    >
+                      <Text style={styles.timePickerCancelText}>Cancel</Text>
+                    </TouchableOpacity>
+                    <Text style={styles.timePickerTitle}>Select End Time</Text>
+                    <TouchableOpacity
+                      onPress={() => setShowEndTimePicker(false)}
+                      style={styles.timePickerDoneButton}
+                    >
+                      <Text style={styles.timePickerDoneText}>Done</Text>
+                    </TouchableOpacity>
+                  </View>
         <DateTimePicker
           value={endTimeDate}
           mode="time"
           is24Hour={false}
-          display={Platform.OS === 'ios' ? 'spinner' : 'default'}
+                    display="spinner"
           onChange={handleEndTimeChange}
         />
+                </View>
+              </SafeAreaView>
+            </Modal>
+          )}
+          {Platform.OS === 'android' && (
+            <DateTimePicker
+              value={endTimeDate}
+              mode="time"
+              is24Hour={false}
+              display="default"
+              onChange={handleEndTimeChange}
+            />
+          )}
+        </>
       )}
       
       <View style={styles.pickerContainer}>
@@ -390,6 +482,8 @@ export default function CreateGroundScreen({ navigation }: CreateGroundScreenPro
   const [appConfig, setAppConfig] = useState<AppConfig | null>(null);
   const [loadingConfig, setLoadingConfig] = useState(true);
   const [selectedState, setSelectedState] = useState<string>('');
+  const [showStateModal, setShowStateModal] = useState(false);
+  const [showCityModal, setShowCityModal] = useState(false);
   
   // Fetch plan usage and app config on mount
   useEffect(() => {
@@ -437,6 +531,27 @@ export default function CreateGroundScreen({ navigation }: CreateGroundScreenPro
       value: sport._id,
       label: sport.name,
     }));
+  };
+
+  // Convert sport name to backend format (lowercase, spaces to underscores)
+  // Special cases for sports with hyphens (e.g., "multi-sport")
+  const formatSportNameForBackend = (sportName: string): string => {
+    const lowercased = sportName.toLowerCase().trim();
+    
+    // Special cases that should have hyphens
+    if (lowercased.includes('multi') && lowercased.includes('sport')) {
+      return 'multi-sport';
+    }
+    
+    // Default: replace spaces with underscores
+    return lowercased.replace(/\s+/g, '_').replace(/_+/g, '_');
+  };
+
+  // Get sport name from ID
+  const getSportNameFromId = (sportId: string): string | null => {
+    if (!appConfig || !sportId) return null;
+    const sport = appConfig.sports.find((s) => s._id === sportId);
+    return sport ? sport.name : null;
   };
 
   // Get facilities list from config
@@ -663,15 +778,29 @@ export default function CreateGroundScreen({ navigation }: CreateGroundScreenPro
 
     setLoading(true);
     try {
+      // Get sport name from ID and format it for backend
+      let sportTypeValue: string;
+      if (formData.sportType === 'others') {
+        sportTypeValue = formData.otherSportType
+          ? formatSportNameForBackend(formData.otherSportType)
+          : 'others';
+      } else {
+        const sportName = getSportNameFromId(formData.sportType);
+        if (!sportName) {
+          Toast.show({
+            type: 'error',
+            text1: 'Validation Error',
+            text2: 'Invalid sport type selected',
+          });
+          setLoading(false);
+          return;
+        }
+        sportTypeValue = formatSportNameForBackend(sportName);
+      }
+
       const groundData: CreateGroundData = {
         name: formData.name,
-        // if sportType is 'others', send the value in otherSportType
-        sportType:
-          formData.sportType === 'others'
-            ? formData.otherSportType
-              ? formData.otherSportType
-              : 'Other'
-            : formData.sportType,
+        sportType: sportTypeValue,
         description: formData.description || undefined,
         location: {
           address: formData.location.address,
@@ -769,12 +898,18 @@ export default function CreateGroundScreen({ navigation }: CreateGroundScreenPro
               value={formData.name}
               onChangeText={(value) => handleInputChange('name', value)}
             />
-            <View style={styles.pickerContainer}>
+            <View style={styles.sportsContainer}>
               <Text style={styles.pickerLabel}>Sport Type *</Text>
               {loadingConfig ? (
                 <ActivityIndicator size="small" color="#00FFA3" style={{ marginVertical: 10 }} />
               ) : (
-                <ScrollView horizontal showsHorizontalScrollIndicator={false}>
+                <View style={styles.pickerContainer}>
+                  <ScrollView 
+                    horizontal 
+                    showsHorizontalScrollIndicator={false}
+                    style={styles.sportsScrollView}
+                    contentContainerStyle={styles.sportsScrollContent}
+                  >
                   {getSportsList().map((sport) => (
                     <TouchableOpacity
                       key={sport.value}
@@ -795,6 +930,7 @@ export default function CreateGroundScreen({ navigation }: CreateGroundScreenPro
                     </TouchableOpacity>
                   ))}
                 </ScrollView>
+                </View>
               )}
             </View>
             <TextInput
@@ -819,48 +955,209 @@ export default function CreateGroundScreen({ navigation }: CreateGroundScreenPro
               onChangeText={(value) => handleInputChange('location.address', value)}
             />
             <View style={styles.row}>
-              <View style={styles.halfInput}>
+              <View style={[styles.halfInput, styles.stateInput]}>
                 <Text style={styles.pickerLabel}>State *</Text>
                 {loadingConfig ? (
                   <ActivityIndicator size="small" color="#00FFA3" style={{ marginVertical: 10 }} />
                 ) : (
-                  <View style={styles.pickerWrapper}>
-                    <Picker
-                      selectedValue={formData.location.state}
-                      onValueChange={(value) => {
-                        handleInputChange('location.state', value);
-                        handleInputChange('location.city', '');
-                      }}
-                      style={styles.picker}
-                      dropdownIconColor="#00FFA3"
+                  <>
+                    <TouchableOpacity
+                      style={styles.pickerButton}
+                      onPress={() => setShowStateModal(true)}
                     >
-                      <Picker.Item label="Select State" value="" />
+                      <Text style={styles.pickerButtonText}>
+                        {formData.location.state
+                          ? appConfig?.states.find((s) => s._id === formData.location.state)?.name || 'Select State'
+                          : 'Select State'}
+                      </Text>
+                      <Icon name="chevron-down" size={20} color="#00FFA3" />
+                    </TouchableOpacity>
+                    <Modal
+                      visible={showStateModal}
+                      transparent={true}
+                      animationType="slide"
+                      onRequestClose={() => setShowStateModal(false)}
+                    >
+                      <Pressable
+                        style={styles.modalOverlay}
+                        onPress={() => setShowStateModal(false)}
+                      >
+                        <View style={styles.modalBackdrop} />
+                      </Pressable>
+                      <View style={styles.modalContent}>
+                        <View style={styles.modalHeader}>
+                          <Text style={styles.modalTitle}>Select State</Text>
+                          <TouchableOpacity
+                            onPress={() => setShowStateModal(false)}
+                            style={styles.closeButton}
+                          >
+                            <Icon name="close" size={24} color="#FFFFFF" />
+                          </TouchableOpacity>
+                        </View>
+                        <ScrollView style={styles.optionsList}>
+                          <TouchableOpacity
+                            style={[
+                              styles.optionItem,
+                              !formData.location.state && styles.optionItemSelected,
+                            ]}
+                            onPress={() => {
+                              handleInputChange('location.state', '');
+                        handleInputChange('location.city', '');
+                              setShowStateModal(false);
+                            }}
+                          >
+                            <Text
+                              style={[
+                                styles.optionText,
+                                !formData.location.state && styles.optionTextSelected,
+                              ]}
+                            >
+                              Select State
+                            </Text>
+                            {!formData.location.state && (
+                              <Icon name="checkmark" size={20} color="#00FFA3" />
+                            )}
+                          </TouchableOpacity>
                       {appConfig?.states.map((state) => (
-                        <Picker.Item key={state._id} label={state.name} value={state._id} />
-                      ))}
-                    </Picker>
+                            <TouchableOpacity
+                              key={state._id}
+                              style={[
+                                styles.optionItem,
+                                formData.location.state === state._id && styles.optionItemSelected,
+                              ]}
+                              onPress={() => {
+                                handleInputChange('location.state', state._id);
+                                handleInputChange('location.city', '');
+                                setShowStateModal(false);
+                              }}
+                            >
+                              <Text
+                                style={[
+                                  styles.optionText,
+                                  formData.location.state === state._id && styles.optionTextSelected,
+                                ]}
+                              >
+                                {state.name}
+                              </Text>
+                              {formData.location.state === state._id && (
+                                <Icon name="checkmark" size={20} color="#00FFA3" />
+                              )}
+                            </TouchableOpacity>
+                          ))}
+                        </ScrollView>
                   </View>
+                    </Modal>
+                  </>
                 )}
               </View>
-              <View style={styles.halfInput}>
+              <View style={[styles.halfInput, styles.cityInput]}>
                 <Text style={styles.pickerLabel}>City *</Text>
                 {loadingConfig ? (
                   <ActivityIndicator size="small" color="#00FFA3" style={{ marginVertical: 10 }} />
                 ) : (
-                  <View style={styles.pickerWrapper}>
-                    <Picker
-                      selectedValue={formData.location.city}
-                      onValueChange={(value) => handleInputChange('location.city', value)}
-                      style={styles.picker}
-                      dropdownIconColor="#00FFA3"
-                      enabled={!!formData.location.state}
+                  <>
+                    <TouchableOpacity
+                      style={[
+                        styles.pickerButton,
+                        !formData.location.state && styles.pickerButtonDisabled,
+                      ]}
+                      onPress={() => formData.location.state && setShowCityModal(true)}
+                      disabled={!formData.location.state}
                     >
-                      <Picker.Item label={formData.location.state ? "Select City" : "Select State first"} value="" />
+                      <Text
+                        style={[
+                          styles.pickerButtonText,
+                          !formData.location.state && styles.pickerButtonTextDisabled,
+                        ]}
+                      >
+                        {formData.location.city
+                          ? getCitiesForState(formData.location.state).find(
+                              (c) => c._id === formData.location.city
+                            )?.name || 'Select City'
+                          : formData.location.state
+                          ? 'Select City'
+                          : 'Select State first'}
+                      </Text>
+                      <Icon
+                        name="chevron-down"
+                        size={20}
+                        color={formData.location.state ? '#00FFA3' : '#666'}
+                      />
+                    </TouchableOpacity>
+                    <Modal
+                      visible={showCityModal}
+                      transparent={true}
+                      animationType="slide"
+                      onRequestClose={() => setShowCityModal(false)}
+                    >
+                      <Pressable
+                        style={styles.modalOverlay}
+                        onPress={() => setShowCityModal(false)}
+                      >
+                        <View style={styles.modalBackdrop} />
+                      </Pressable>
+                      <View style={styles.modalContent}>
+                        <View style={styles.modalHeader}>
+                          <Text style={styles.modalTitle}>Select City</Text>
+                          <TouchableOpacity
+                            onPress={() => setShowCityModal(false)}
+                            style={styles.closeButton}
+                          >
+                            <Icon name="close" size={24} color="#FFFFFF" />
+                          </TouchableOpacity>
+                        </View>
+                        <ScrollView style={styles.optionsList}>
+                          <TouchableOpacity
+                            style={[
+                              styles.optionItem,
+                              !formData.location.city && styles.optionItemSelected,
+                            ]}
+                            onPress={() => {
+                              handleInputChange('location.city', '');
+                              setShowCityModal(false);
+                            }}
+                          >
+                            <Text
+                              style={[
+                                styles.optionText,
+                                !formData.location.city && styles.optionTextSelected,
+                              ]}
+                            >
+                              Select City
+                            </Text>
+                            {!formData.location.city && (
+                              <Icon name="checkmark" size={20} color="#00FFA3" />
+                            )}
+                          </TouchableOpacity>
                       {getCitiesForState(formData.location.state).map((city) => (
-                        <Picker.Item key={city._id} label={city.name} value={city._id} />
-                      ))}
-                    </Picker>
+                            <TouchableOpacity
+                              key={city._id}
+                              style={[
+                                styles.optionItem,
+                                formData.location.city === city._id && styles.optionItemSelected,
+                              ]}
+                              onPress={() => {
+                                handleInputChange('location.city', city._id);
+                                setShowCityModal(false);
+                              }}
+                            >
+                              <Text
+                                style={[
+                                  styles.optionText,
+                                  formData.location.city === city._id && styles.optionTextSelected,
+                                ]}
+                              >
+                                {city.name}
+                              </Text>
+                              {formData.location.city === city._id && (
+                                <Icon name="checkmark" size={20} color="#00FFA3" />
+                              )}
+                            </TouchableOpacity>
+                          ))}
+                        </ScrollView>
                   </View>
+                    </Modal>
+                  </>
                 )}
               </View>
             </View>
@@ -949,24 +1246,69 @@ export default function CreateGroundScreen({ navigation }: CreateGroundScreenPro
                       <Icon name="time-outline" size={20} color="#00FFA3" />
                     </TouchableOpacity>
                     {showPeakStartTimePicker && (
+                      <>
+                        {Platform.OS === 'ios' && (
+                          <Modal
+                            visible={showPeakStartTimePicker}
+                            transparent={true}
+                            animationType="slide"
+                            onRequestClose={() => setShowPeakStartTimePicker(false)}
+                          >
+                            <Pressable
+                              style={styles.timePickerModalOverlay}
+                              onPress={() => setShowPeakStartTimePicker(false)}
+                            >
+                              <View style={styles.timePickerModalBackdrop} />
+                            </Pressable>
+                            <SafeAreaView style={styles.timePickerModalContainer} edges={['bottom']}>
+                              <View style={styles.timePickerModal}>
+                                <View style={styles.timePickerHeader}>
+                                  <TouchableOpacity
+                                    onPress={() => setShowPeakStartTimePicker(false)}
+                                    style={styles.timePickerCancelButton}
+                                  >
+                                    <Text style={styles.timePickerCancelText}>Cancel</Text>
+                                  </TouchableOpacity>
+                                  <Text style={styles.timePickerTitle}>Select Peak Start Time</Text>
+                                  <TouchableOpacity
+                                    onPress={() => setShowPeakStartTimePicker(false)}
+                                    style={styles.timePickerDoneButton}
+                                  >
+                                    <Text style={styles.timePickerDoneText}>Done</Text>
+                                  </TouchableOpacity>
+                                </View>
                       <DateTimePicker
                         value={formData.pricing.peakHours.start ? parseTime(formData.pricing.peakHours.start) : new Date()}
                         mode="time"
                         is24Hour={false}
-                        display={Platform.OS === 'ios' ? 'spinner' : 'default'}
+                                  display="spinner"
                         onChange={(event, selectedDate) => {
-                          if (Platform.OS === 'android') {
-                            setShowPeakStartTimePicker(false);
-                          }
                           if (selectedDate) {
                             // Save in 24-hour format for API
                             handleInputChange('pricing.peakHours.start', formatTime24Hour(selectedDate));
                           }
-                          if (Platform.OS === 'ios' && event.type === 'dismissed') {
+                                  }}
+                                />
+                              </View>
+                            </SafeAreaView>
+                          </Modal>
+                        )}
+                        {Platform.OS === 'android' && (
+                          <DateTimePicker
+                            value={formData.pricing.peakHours.start ? parseTime(formData.pricing.peakHours.start) : new Date()}
+                            mode="time"
+                            is24Hour={false}
+                            display="default"
+                            onChange={(event, selectedDate) => {
                             setShowPeakStartTimePicker(false);
+                              if (selectedDate) {
+                                // Save in 24-hour format for API
+                                handleInputChange('pricing.peakHours.start', formatTime24Hour(selectedDate));
                           }
                         }}
                       />
+                        )}
+                      </>
                     )}
                   </View>
 
@@ -984,24 +1326,69 @@ export default function CreateGroundScreen({ navigation }: CreateGroundScreenPro
                       <Icon name="time-outline" size={20} color="#00FFA3" />
                     </TouchableOpacity>
                     {showPeakEndTimePicker && (
+                      <>
+                        {Platform.OS === 'ios' && (
+                          <Modal
+                            visible={showPeakEndTimePicker}
+                            transparent={true}
+                            animationType="slide"
+                            onRequestClose={() => setShowPeakEndTimePicker(false)}
+                          >
+                            <Pressable
+                              style={styles.timePickerModalOverlay}
+                              onPress={() => setShowPeakEndTimePicker(false)}
+                            >
+                              <View style={styles.timePickerModalBackdrop} />
+                            </Pressable>
+                            <SafeAreaView style={styles.timePickerModalContainer} edges={['bottom']}>
+                              <View style={styles.timePickerModal}>
+                                <View style={styles.timePickerHeader}>
+                                  <TouchableOpacity
+                                    onPress={() => setShowPeakEndTimePicker(false)}
+                                    style={styles.timePickerCancelButton}
+                                  >
+                                    <Text style={styles.timePickerCancelText}>Cancel</Text>
+                                  </TouchableOpacity>
+                                  <Text style={styles.timePickerTitle}>Select Peak End Time</Text>
+                                  <TouchableOpacity
+                                    onPress={() => setShowPeakEndTimePicker(false)}
+                                    style={styles.timePickerDoneButton}
+                                  >
+                                    <Text style={styles.timePickerDoneText}>Done</Text>
+                                  </TouchableOpacity>
+                                </View>
                       <DateTimePicker
                         value={formData.pricing.peakHours.end ? parseTime(formData.pricing.peakHours.end) : new Date()}
                         mode="time"
                         is24Hour={false}
-                        display={Platform.OS === 'ios' ? 'spinner' : 'default'}
+                                  display="spinner"
                         onChange={(event, selectedDate) => {
-                          if (Platform.OS === 'android') {
-                            setShowPeakEndTimePicker(false);
-                          }
                           if (selectedDate) {
                             // Save in 24-hour format for API
                             handleInputChange('pricing.peakHours.end', formatTime24Hour(selectedDate));
                           }
-                          if (Platform.OS === 'ios' && event.type === 'dismissed') {
+                                  }}
+                                />
+                              </View>
+                            </SafeAreaView>
+                          </Modal>
+                        )}
+                        {Platform.OS === 'android' && (
+                          <DateTimePicker
+                            value={formData.pricing.peakHours.end ? parseTime(formData.pricing.peakHours.end) : new Date()}
+                            mode="time"
+                            is24Hour={false}
+                            display="default"
+                            onChange={(event, selectedDate) => {
                             setShowPeakEndTimePicker(false);
+                              if (selectedDate) {
+                                // Save in 24-hour format for API
+                                handleInputChange('pricing.peakHours.end', formatTime24Hour(selectedDate));
                           }
                         }}
                       />
+                        )}
+                      </>
                     )}
                   </View>
 
@@ -1177,24 +1564,69 @@ export default function CreateGroundScreen({ navigation }: CreateGroundScreenPro
                   <Icon name="time-outline" size={20} color="#00FFA3" />
                 </TouchableOpacity>
                 {showAvailabilityStartTimePicker && (
+                    <>
+                      {Platform.OS === 'ios' && (
+                        <Modal
+                          visible={showAvailabilityStartTimePicker}
+                          transparent={true}
+                          animationType="slide"
+                          onRequestClose={() => setShowAvailabilityStartTimePicker(false)}
+                        >
+                          <Pressable
+                            style={styles.timePickerModalOverlay}
+                            onPress={() => setShowAvailabilityStartTimePicker(false)}
+                          >
+                            <View style={styles.timePickerModalBackdrop} />
+                          </Pressable>
+                          <SafeAreaView style={styles.timePickerModalContainer} edges={['bottom']}>
+                            <View style={styles.timePickerModal}>
+                              <View style={styles.timePickerHeader}>
+                                <TouchableOpacity
+                                  onPress={() => setShowAvailabilityStartTimePicker(false)}
+                                  style={styles.timePickerCancelButton}
+                                >
+                                  <Text style={styles.timePickerCancelText}>Cancel</Text>
+                                </TouchableOpacity>
+                                <Text style={styles.timePickerTitle}>Select Start Time</Text>
+                                <TouchableOpacity
+                                  onPress={() => setShowAvailabilityStartTimePicker(false)}
+                                  style={styles.timePickerDoneButton}
+                                >
+                                  <Text style={styles.timePickerDoneText}>Done</Text>
+                                </TouchableOpacity>
+                              </View>
                   <DateTimePicker
                     value={formData.availability.startTime ? parseTime(formData.availability.startTime) : new Date()}
                     mode="time"
                     is24Hour={false}
-                    display={Platform.OS === 'ios' ? 'spinner' : 'default'}
+                                display="spinner"
                     onChange={(event, selectedDate) => {
-                      if (Platform.OS === 'android') {
-                        setShowAvailabilityStartTimePicker(false);
-                      }
                       if (selectedDate) {
                         // Save in 24-hour format for API
                         handleInputChange('availability.startTime', formatTime24Hour(selectedDate));
                       }
-                      if (Platform.OS === 'ios' && event.type === 'dismissed') {
+                                }}
+                              />
+                            </View>
+                          </SafeAreaView>
+                        </Modal>
+                      )}
+                    {Platform.OS === 'android' && (
+                      <DateTimePicker
+                        value={formData.availability.startTime ? parseTime(formData.availability.startTime) : new Date()}
+                        mode="time"
+                        is24Hour={false}
+                        display="default"
+                        onChange={(event, selectedDate) => {
                         setShowAvailabilityStartTimePicker(false);
+                          if (selectedDate) {
+                            // Save in 24-hour format for API
+                            handleInputChange('availability.startTime', formatTime24Hour(selectedDate));
                       }
                     }}
                   />
+                    )}
+                  </>
                 )}
               </View>
               <View style={styles.halfInput}>
@@ -1211,24 +1643,69 @@ export default function CreateGroundScreen({ navigation }: CreateGroundScreenPro
                   <Icon name="time-outline" size={20} color="#00FFA3" />
                 </TouchableOpacity>
                 {showAvailabilityEndTimePicker && (
+                    <>
+                      {Platform.OS === 'ios' && (
+                        <Modal
+                          visible={showAvailabilityEndTimePicker}
+                          transparent={true}
+                          animationType="slide"
+                          onRequestClose={() => setShowAvailabilityEndTimePicker(false)}
+                        >
+                          <Pressable
+                            style={styles.timePickerModalOverlay}
+                            onPress={() => setShowAvailabilityEndTimePicker(false)}
+                          >
+                            <View style={styles.timePickerModalBackdrop} />
+                          </Pressable>
+                          <SafeAreaView style={styles.timePickerModalContainer} edges={['bottom']}>
+                            <View style={styles.timePickerModal}>
+                              <View style={styles.timePickerHeader}>
+                                <TouchableOpacity
+                                  onPress={() => setShowAvailabilityEndTimePicker(false)}
+                                  style={styles.timePickerCancelButton}
+                                >
+                                  <Text style={styles.timePickerCancelText}>Cancel</Text>
+                                </TouchableOpacity>
+                                <Text style={styles.timePickerTitle}>Select End Time</Text>
+                                <TouchableOpacity
+                                  onPress={() => setShowAvailabilityEndTimePicker(false)}
+                                  style={styles.timePickerDoneButton}
+                                >
+                                  <Text style={styles.timePickerDoneText}>Done</Text>
+                                </TouchableOpacity>
+                              </View>
                   <DateTimePicker
                     value={formData.availability.endTime ? parseTime(formData.availability.endTime) : new Date()}
                     mode="time"
                     is24Hour={false}
-                    display={Platform.OS === 'ios' ? 'spinner' : 'default'}
+                                display="spinner"
                     onChange={(event, selectedDate) => {
-                      if (Platform.OS === 'android') {
-                        setShowAvailabilityEndTimePicker(false);
-                      }
                       if (selectedDate) {
                         // Save in 24-hour format for API
                         handleInputChange('availability.endTime', formatTime24Hour(selectedDate));
                       }
-                      if (Platform.OS === 'ios' && event.type === 'dismissed') {
+                                }}
+                              />
+                            </View>
+                          </SafeAreaView>
+                        </Modal>
+                      )}
+                    {Platform.OS === 'android' && (
+                      <DateTimePicker
+                        value={formData.availability.endTime ? parseTime(formData.availability.endTime) : new Date()}
+                        mode="time"
+                        is24Hour={false}
+                        display="default"
+                        onChange={(event, selectedDate) => {
                         setShowAvailabilityEndTimePicker(false);
+                          if (selectedDate) {
+                            // Save in 24-hour format for API
+                            handleInputChange('availability.endTime', formatTime24Hour(selectedDate));
                       }
                     }}
                   />
+                    )}
+                  </>
                 )}
               </View>
             </View>
@@ -1470,18 +1947,27 @@ const styles = StyleSheet.create({
   halfInput: {
     width: '48%',
   },
+  stateInput: {
+    marginBottom: 12,
+  },
+  cityInput: {
+    marginBottom: 12,
+  },
+  sportsContainer: {
+    marginBottom: 12,
+  },
   pickerContainer: {
     borderWidth: 1,
     borderColor: 'rgba(255, 255, 255, 0.1)',
     borderRadius: 8,
     backgroundColor: 'rgba(255, 255, 255, 0.05)',
-    marginBottom: 12,
     overflow: 'hidden',
+    marginTop: 8,
   },
   pickerLabel: {
     fontSize: 14,
     color: '#FFFFFF',
-    marginBottom: 8,
+    marginBottom: 2,
   },
   chip: {
     paddingHorizontal: 16,
@@ -1772,6 +2258,141 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
+  },
+  sportsScrollView: {
+    marginHorizontal: -4,
+  },
+  sportsScrollContent: {
+    paddingHorizontal: 10,
+    paddingVertical: 10,
+  },
+  pickerButton: {
+    borderWidth: 1,
+    borderColor: 'rgba(255, 255, 255, 0.2)',
+    borderRadius: 8,
+    backgroundColor: 'rgba(255, 255, 255, 0.05)',
+    padding: 12,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginTop: 8,
+  },
+  pickerButtonDisabled: {
+    opacity: 0.5,
+  },
+  pickerButtonText: {
+    color: '#FFFFFF',
+    fontSize: 16,
+    flex: 1,
+  },
+  pickerButtonTextDisabled: {
+    color: '#666',
+  },
+  modalOverlay: {
+    flex: 1,
+    justifyContent: 'flex-end',
+  },
+  modalBackdrop: {
+    ...StyleSheet.absoluteFillObject,
+    backgroundColor: 'rgba(0, 0, 0, 0.5)',
+  },
+  modalContent: {
+    backgroundColor: '#1a1a2e',
+    borderTopLeftRadius: 20,
+    borderTopRightRadius: 20,
+    paddingTop: 20,
+    maxHeight: '80%',
+  },
+  modalHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: 20,
+    paddingBottom: 16,
+    borderBottomWidth: 1,
+    borderBottomColor: 'rgba(255, 255, 255, 0.1)',
+  },
+  modalTitle: {
+    fontSize: 18,
+    fontWeight: 'bold',
+    color: '#FFFFFF',
+    flex: 1,
+    textAlign: 'center',
+  },
+  closeButton: {
+    padding: 4,
+  },
+  optionsList: {
+    maxHeight: 400,
+  },
+  optionItem: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    padding: 16,
+    borderBottomWidth: 1,
+    borderBottomColor: 'rgba(255, 255, 255, 0.05)',
+  },
+  optionItemSelected: {
+    backgroundColor: 'rgba(0, 255, 163, 0.1)',
+  },
+  optionText: {
+    fontSize: 16,
+    color: '#FFFFFF',
+    flex: 1,
+  },
+  optionTextSelected: {
+    color: '#00FFA3',
+    fontWeight: '600',
+  },
+  timePickerModalOverlay: {
+    flex: 1,
+    justifyContent: 'flex-end',
+  },
+  timePickerModalBackdrop: {
+    ...StyleSheet.absoluteFillObject,
+    backgroundColor: 'rgba(0, 0, 0, 0.5)',
+  },
+  timePickerModalContainer: {
+    justifyContent: 'flex-end',
+  },
+  timePickerModal: {
+    backgroundColor: '#1a1a2e',
+    borderTopLeftRadius: 20,
+    borderTopRightRadius: 20,
+    paddingTop: 20,
+    paddingBottom: 20,
+  },
+  timePickerHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: 20,
+    paddingBottom: 16,
+    borderBottomWidth: 1,
+    borderBottomColor: 'rgba(255, 255, 255, 0.1)',
+  },
+  timePickerTitle: {
+    fontSize: 18,
+    fontWeight: 'bold',
+    color: '#FFFFFF',
+    flex: 1,
+    textAlign: 'center',
+  },
+  timePickerCancelButton: {
+    padding: 8,
+  },
+  timePickerCancelText: {
+    color: '#999',
+    fontSize: 16,
+  },
+  timePickerDoneButton: {
+    padding: 8,
+  },
+  timePickerDoneText: {
+    color: '#00FFA3',
+    fontSize: 16,
+    fontWeight: '600',
   },
 });
 

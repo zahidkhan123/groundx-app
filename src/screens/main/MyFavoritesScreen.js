@@ -16,6 +16,7 @@ import { EnhancedGroundCard } from '../../components/home/EnhancedGroundCard';
 import { FilterChips } from '../../components/home/FilterChips';
 import Toast from 'react-native-toast-message';
 import { favoritesAPI } from '../../api/favorites';
+import { favoritesEvents } from '../../utils/favoritesEvents';
 import { useFocusEffect } from '@react-navigation/native';
 
 const { width } = Dimensions.get('window');
@@ -101,6 +102,10 @@ const MyFavoritesScreen = ({ navigation }) => {
     try {
       await favoritesAPI.removeFavorite(groundId);
       setSavedGrounds((prev) => prev.filter((g) => g._id !== groundId));
+      
+      // Emit event for favorites change
+      favoritesEvents.emitChanged(groundId, false);
+      
       Toast.show({
         type: 'success',
         text1: 'Removed',

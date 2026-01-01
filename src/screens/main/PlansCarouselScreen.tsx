@@ -8,6 +8,7 @@ import {
   ActivityIndicator,
   Alert,
   Animated,
+  Platform,
 } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -16,21 +17,14 @@ import { FlatList } from 'react-native';
 import Icon from 'react-native-vector-icons/Ionicons';
 import { getAllPlans, getMyPlan, selectPlan, Plan } from '../../api/plan';
 
-// Create animated FlatList for native driver support
 const AnimatedFlatList = Animated.createAnimatedComponent(FlatList);
 
 const { width: SCREEN_WIDTH, height: SCREEN_HEIGHT } = Dimensions.get('window');
-const CARD_WIDTH = SCREEN_WIDTH * 0.85;
-const CARD_SPACING = 16;
-// CARD_MARGIN accounts for centering: (screen width - card width - spacing margin) / 2
-// The spacing margin (CARD_SPACING/2) is added by marginHorizontal on cardContainer
+const CARD_WIDTH = SCREEN_WIDTH * 0.84; // slightly smaller for more vertical space
+const CARD_SPACING = 15; // less spacing between cards
 const CARD_MARGIN = (SCREEN_WIDTH - CARD_WIDTH - CARD_SPACING) / 2;
 const SNAP_INTERVAL = CARD_WIDTH + CARD_SPACING;
-
-// Exact gradient from requirements
 const GRADIENT_COLORS = ['#000000', '#0d0d3a', '#1a1a2e'];
-
-// Glassmorphism colors
 const GLASS_BG = 'rgba(255, 255, 255, 0.06)';
 const GLASS_BORDER = 'rgba(255, 255, 255, 0.12)';
 
@@ -61,22 +55,16 @@ const PlanCard: React.FC<PlanCardProps> = ({
   const isPopular = plan.planType === 'MEDIUM';
 
   useEffect(() => {
-    const inputRange = [
-      (index - 1) * SNAP_INTERVAL,
-      index * SNAP_INTERVAL,
-      (index + 1) * SNAP_INTERVAL,
-    ];
-
     Animated.parallel([
       Animated.spring(scale, {
-        toValue: isActive ? 1.05 : 0.95,
+        toValue: isActive ? 1.04 : 0.96,
         useNativeDriver: true,
         tension: 50,
         friction: 7,
       }),
       Animated.timing(opacity, {
         toValue: isActive ? 1 : 0.7,
-        duration: 200,
+        duration: 180,
         useNativeDriver: true,
       }),
     ]).start();
@@ -136,25 +124,28 @@ const PlanCard: React.FC<PlanCardProps> = ({
       <View style={styles.card}>
         {/* Plan Name with Badges */}
         <View style={styles.planNameContainer}>
-          <View style={styles.planNameRow}>
+          <View style={styles.planNameRowNoWrap}>
             <Text style={styles.planName}>{getPlanDisplayName()}</Text>
-            {/* Best Value Badge - Next to plan name */}
             {isPopular && (
-              <View style={styles.bestValueBadge}>
-                <LinearGradient
-                  colors={['#8B5CF6', '#3B82F6']}
-                  start={{ x: 0, y: 0 }}
-                  end={{ x: 1, y: 0 }}
-                  style={styles.badgeGradient}
+              <LinearGradient
+                colors={['#8B5CF6', '#3B82F6']}
+                start={{ x: 0, y: 0 }}
+                end={{ x: 1, y: 0 }}
+                style={styles.bestValueBadgeFixed}
+              >
+                <Text
+                  style={styles.badgeTextFixed}
+                  allowFontScaling={false}
+                  numberOfLines={1}
+                  // The iOS fix: force native driver text rendering and better padding/height
                 >
-                  <Text style={styles.badgeText}>BEST VALUE</Text>
-                </LinearGradient>
-              </View>
+                  BEST VALUE
+                </Text>
+              </LinearGradient>
             )}
           </View>
           <View style={styles.taglineRow}>
             <Text style={styles.tagline}>{getTagline()}</Text>
-            {/* Current Plan Badge */}
             {isCurrentPlan && (
               <View style={styles.currentBadge}>
                 <Icon name="checkmark-circle" size={12} color="#00FFA3" />
@@ -193,28 +184,18 @@ const PlanCard: React.FC<PlanCardProps> = ({
           {getPlanFeatures().map((feature, idx) => (
             <View key={idx} style={styles.featureItem}>
               <View style={styles.checkIcon}>
-                <Icon name="checkmark" size={14} color="#00FFA3" />
+                <Icon name="checkmark" size={13} color="#00FFA3" />
               </View>
-              <Text style={styles.featureText}>{feature}</Text>
+              <Text style={styles.featureText} numberOfLines={2} ellipsizeMode="tail">
+                {feature}
+              </Text>
             </View>
           ))}
         </View>
 
-        {/* CTA Button */}
+        {/* CTA Button (fixed: linear gradient wraps Touchable, not the Text!) */}
         <View style={styles.buttonContainer}>
           <Animated.View style={{ transform: [{ scale: buttonScale }] }}>
-            <TouchableOpacity
-              style={[
-                styles.ctaButton,
-                isCurrentPlan && styles.ctaButtonCurrent,
-                isPopular && !isCurrentPlan && styles.ctaButtonGradient,
-              ]}
-              onPress={() => onSelect(plan.planType)}
-              onPressIn={handlePressIn}
-              onPressOut={handlePressOut}
-              disabled={isCurrentPlan || selecting}
-              activeOpacity={0.9}
-            >
             {isPopular && !isCurrentPlan ? (
               <LinearGradient
                 colors={['#8B5CF6', '#3B82F6']}
@@ -222,22 +203,51 @@ const PlanCard: React.FC<PlanCardProps> = ({
                 end={{ x: 1, y: 0 }}
                 style={styles.buttonGradient}
               >
-                <Text style={styles.ctaButtonTextGradient}>
-                  {isCurrentPlan ? 'Current Plan' : 'Select Membership'}
-                </Text>
+                <TouchableOpacity
+                  style={[styles.ctaButton, styles.ctaButtonGradientFix]}
+                  onPress={() => onSelect(plan.planType)}
+                  onPressIn={handlePressIn}
+                  onPressOut={handlePressOut}
+                  disabled={isCurrentPlan || selecting}
+                  activeOpacity={0.9}
+                >
+                  <Text
+                    style={[
+                      styles.ctaButtonTextGradient,
+                      Platform.OS === 'ios' && { backgroundColor: 'transparent' },
+                    ]}
+                    adjustsFontSizeToFit
+                    numberOfLines={1}
+                  >
+                    {isCurrentPlan ? 'Current Plan' : 'Select Membership'}
+                  </Text>
+                </TouchableOpacity>
               </LinearGradient>
             ) : (
+              <TouchableOpacity
+                style={[
+                  styles.ctaButton,
+                  isCurrentPlan && styles.ctaButtonCurrent,
+                ]}
+                onPress={() => onSelect(plan.planType)}
+                onPressIn={handlePressIn}
+                onPressOut={handlePressOut}
+                disabled={isCurrentPlan || selecting}
+                activeOpacity={0.9}
+              >
                 <Text
                   style={[
                     styles.ctaButtonText,
                     isCurrentPlan && styles.ctaButtonTextCurrent,
                   ]}
+                  numberOfLines={1}
+                  adjustsFontSizeToFit
                 >
                   {isCurrentPlan ? 'Current Plan' : 'Select Membership'}
                 </Text>
+              </TouchableOpacity>
             )}
-          </TouchableOpacity>
-        </Animated.View>
+          </Animated.View>
         </View>
       </View>
     </Animated.View>
@@ -314,10 +324,7 @@ export default function PlansCarouselScreen() {
     try {
       setSelecting(true);
       const response = await selectPlan(planType as 'BASIC' | 'MEDIUM' | 'ADVANCED');
-      
-      // Check if payment is required
       if (response.data?.requiresPayment) {
-        // Navigate to payment screen with transaction details
         navigation.navigate('Payment' as never, {
           plan: plans.find(p => p.planType === planType),
           transactionId: response.data.transactionId,
@@ -326,7 +333,6 @@ export default function PlansCarouselScreen() {
           existingTransaction: response.data.existingTransaction || false,
         } as never);
       } else {
-        // FREE plan activated immediately
         Alert.alert('Success', `Plan ${planType} activated successfully`, [
           {
             text: 'OK',
@@ -346,10 +352,9 @@ export default function PlansCarouselScreen() {
   const onScroll = Animated.event(
     [{ nativeEvent: { contentOffset: { x: scrollX } } }],
     {
-      useNativeDriver: false, // Changed to false for scroll position tracking
+      useNativeDriver: false,
       listener: (event: any) => {
         const offsetX = event.nativeEvent.contentOffset.x;
-        // Find the closest snap offset
         const offsets = plans.map((_, index) => {
           return index * SNAP_INTERVAL;
         });
@@ -367,12 +372,9 @@ export default function PlansCarouselScreen() {
     }
   );
 
-  // Calculate snap offsets for perfect centering
-  // With adjusted CARD_MARGIN, first card should center at offset 0
   const snapOffsets = useMemo(() => {
     if (plans.length === 0) return [];
     return plans.map((_, index) => {
-      // Each card is spaced by SNAP_INTERVAL from the previous one
       return index * SNAP_INTERVAL;
     });
   }, [plans]);
@@ -501,12 +503,8 @@ export default function PlansCarouselScreen() {
 }
 
 const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-  },
-  safeArea: {
-    flex: 1,
-  },
+  container: { flex: 1 },
+  safeArea: { flex: 1 },
   loadingContainer: {
     flex: 1,
     justifyContent: 'center',
@@ -515,43 +513,43 @@ const styles = StyleSheet.create({
   loadingText: {
     color: 'rgba(255, 255, 255, 0.7)',
     marginTop: 12,
-    fontSize: 16,
+    fontSize: 15,
   },
   header: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
     paddingHorizontal: 20,
-    paddingTop: 12,
+    paddingTop: 20,
     paddingBottom: 8,
   },
   backButton: {
-    width: 40,
-    height: 40,
+    width: 36,
+    height: 36,
     justifyContent: 'center',
     alignItems: 'center',
   },
   titleSection: {
     alignItems: 'center',
-    paddingHorizontal: 20,
+    paddingHorizontal: 16,
     paddingBottom: 32,
   },
   title: {
-    fontSize: 32,
+    fontSize: 29,
     fontWeight: '700',
     color: '#FFFFFF',
-    marginBottom: 8,
+    marginBottom: 6,
     letterSpacing: -0.5,
   },
   subtitle: {
-    fontSize: 16,
+    fontSize: 15,
     color: 'rgba(255, 255, 255, 0.6)',
     fontWeight: '400',
   },
   carouselContent: {
     paddingLeft: CARD_MARGIN,
     paddingRight: CARD_MARGIN,
-    paddingVertical: 20,
+    paddingVertical: 18,
     alignItems: 'center',
   },
   cardContainer: {
@@ -561,165 +559,222 @@ const styles = StyleSheet.create({
   card: {
     width: '100%',
     backgroundColor: GLASS_BG,
-    borderRadius: 20,
+    borderRadius: 16,
     borderWidth: 1,
     borderColor: GLASS_BORDER,
-    padding: 24,
-    minHeight: SCREEN_HEIGHT * 0.65,
+    padding: 20,
+    minHeight: SCREEN_HEIGHT * 0.51, // reduced
     shadowColor: '#000',
-    shadowOffset: { width: 0, height: 8 },
-    shadowOpacity: 0.3,
-    shadowRadius: 20,
-    elevation: 12,
-    justifyContent: 'space-between',
+    shadowOffset: { width: 0, height: 6 },
+    shadowOpacity: 0.25,
+    shadowRadius: 17,
+    elevation: 10,
+    justifyContent: 'flex-start',
     overflow: 'visible',
   },
   planNameContainer: {
-    marginTop: 8,
-    marginBottom: 20,
+    marginTop: 6,
+    marginBottom: 15,
   },
-  planNameRow: {
+  // main fix: planNameRowNoWrap disables flexWrap and adds row/center
+  planNameRowNoWrap: {
     flexDirection: 'row',
     alignItems: 'center',
-    flexWrap: 'wrap',
-    gap: 8,
-    marginBottom: 4,
+    // Remove flexWrap, gap, etc. to force the badge on the right of the planName
+    // Add a fixed height to visually align on iOS
+    ...Platform.select({
+      ios: {
+        minHeight: 30, // Increased to accommodate larger badge
+      },
+      android: {
+        minHeight: 29,
+      },
+    }),
   },
   planName: {
-    fontSize: 32,
+    fontSize: 26,
     fontWeight: '700',
     color: '#FFFFFF',
     letterSpacing: -0.5,
   },
-  bestValueBadge: {
-    alignSelf: 'flex-start',
+  // main fix here
+  bestValueBadgeFixed: {
+    marginLeft: 9,
+    borderRadius: 11,
+    // Give shadow on iOS, guarantee enough minWidth
+    ...Platform.select({
+      ios: {
+        shadowColor: '#2222FF',
+        shadowOpacity: 0.12,
+        shadowOffset: { width: 0, height: 2 },
+        shadowRadius: 7,
+        paddingHorizontal: 1,
+        paddingVertical: 1,
+        minWidth: 100, // Increased for iOS to accommodate "BEST VALUE" text
+        height: 26, // Increased height for iOS to prevent text clipping
+        minHeight: 26,
+      },
+      android: {
+        paddingHorizontal: 11,
+        paddingVertical: 5,
+        minWidth: 60,
+        height: 23,
+      },
+    }),
+    justifyContent: 'center',
+    alignItems: 'center',
+    flexShrink: 0, // Prevent badge from being compressed
+    overflow: 'hidden', // Hide overflow to keep text inside
   },
-  badgeGradient: {
-    paddingHorizontal: 12,
-    paddingVertical: 4,
-    borderRadius: 12,
-  },
-  badgeText: {
+  badgeTextFixed: {
     color: '#FFFFFF',
-    fontSize: 10,
+    fontSize: 11.7,
     fontWeight: '700',
-    letterSpacing: 0.5,
+    letterSpacing: 0.7,
+    textAlign: 'center',
+    includeFontPadding: false,
+    paddingVertical: 0,
+    paddingHorizontal: 0,
+    // Explicitly set backgroundColor to transparent, force visibility on iOS
+    backgroundColor: 'transparent',
+    ...Platform.select({
+      ios: {
+        lineHeight: 14, // Adjusted lineHeight to fit within badge height
+      },
+      android: {},
+    }),
   },
   taglineRow: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
+    gap: 6,
   },
   tagline: {
-    fontSize: 14,
-    color: 'rgba(255, 255, 255, 0.6)',
+    fontSize: 12,
+    color: 'rgba(255, 255, 255, 0.57)',
     fontWeight: '400',
+    flex: 1,
+    marginRight: 6,
   },
   currentBadge: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: 'rgba(0, 255, 163, 0.15)',
-    paddingHorizontal: 8,
-    paddingVertical: 4,
-    borderRadius: 10,
+    backgroundColor: 'rgba(0, 255, 163, 0.13)',
+    paddingHorizontal: 7,
+    paddingVertical: 3,
+    borderRadius: 9,
     borderWidth: 1,
-    borderColor: 'rgba(0, 255, 163, 0.3)',
+    borderColor: 'rgba(0, 255, 163, 0.24)',
+    marginLeft: 6,
   },
   currentBadgeText: {
     color: '#00FFA3',
     fontSize: 10,
     fontWeight: '600',
-    marginLeft: 4,
+    marginLeft: 3,
   },
   priceContainer: {
     flexDirection: 'row',
     alignItems: 'baseline',
-    marginBottom: 24,
+    marginBottom: 13,
   },
   price: {
-    fontSize: 48,
+    fontSize: 30,
     fontWeight: '700',
     color: '#FFFFFF',
     letterSpacing: -1,
   },
   pricePeriod: {
-    fontSize: 16,
+    fontSize: 12,
     color: 'rgba(255, 255, 255, 0.6)',
-    marginLeft: 8,
+    marginLeft: 4,
     fontWeight: '400',
   },
   commissionContainer: {
     alignItems: 'center',
-    marginBottom: 28,
-    paddingVertical: 16,
-    paddingHorizontal: 20,
-    backgroundColor: 'rgba(255, 255, 255, 0.04)',
-    borderRadius: 12,
+    marginBottom: 12,
+    paddingVertical: 10,
+    paddingHorizontal: 13,
+    backgroundColor: 'rgba(255, 255, 255, 0.03)',
+    borderRadius: 9,
     borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.08)',
+    borderColor: 'rgba(255, 255, 255, 0.07)',
   },
   commissionLabel: {
-    fontSize: 12,
+    fontSize: 10,
     color: 'rgba(255, 255, 255, 0.6)',
-    marginBottom: 8,
+    marginBottom: 4,
     fontWeight: '500',
     textTransform: 'uppercase',
     letterSpacing: 0.5,
   },
   commissionValue: {
-    fontSize: 40,
+    fontSize: 21,
     fontWeight: '700',
     color: '#00FFA3',
-    letterSpacing: -0.5,
+    letterSpacing: -0.3,
   },
   commissionNote: {
-    fontSize: 11,
+    fontSize: 10,
     color: '#00FFA3',
-    marginTop: 4,
+    marginTop: 2,
     fontWeight: '500',
+    textAlign: 'center',
   },
   featuresContainer: {
-    marginBottom: 20,
+    marginBottom: 7,
     flexShrink: 0,
   },
   buttonContainer: {
-    marginTop: 'auto',
+    marginTop: 5,
     flexShrink: 0,
+    justifyContent: 'flex-end',
   },
   featureItem: {
     flexDirection: 'row',
     alignItems: 'flex-start',
-    marginBottom: 14,
+    marginBottom: 6,
+    minHeight: 20,
   },
   checkIcon: {
-    width: 20,
-    height: 20,
-    borderRadius: 10,
-    backgroundColor: 'rgba(0, 255, 163, 0.15)',
+    width: 16,
+    height: 16,
+    borderRadius: 8,
+    backgroundColor: 'rgba(0, 255, 163, 0.13)',
     justifyContent: 'center',
     alignItems: 'center',
-    marginRight: 12,
+    marginRight: 7,
     marginTop: 2,
   },
   featureText: {
-    fontSize: 15,
-    color: 'rgba(255, 255, 255, 0.9)',
+    fontSize: 13,
+    color: 'rgba(255, 255, 255, 0.87)',
     flex: 1,
-    lineHeight: 22,
+    lineHeight: 17,
     fontWeight: '400',
   },
   ctaButton: {
-    backgroundColor: 'rgba(255, 255, 255, 0.1)',
-    paddingVertical: 16,
-    borderRadius: 16,
+    backgroundColor: 'rgba(255, 255, 255, 0.12)',
+    paddingVertical: 10,
+    borderRadius: 13,
     alignItems: 'center',
     borderWidth: 1,
     borderColor: 'rgba(255, 255, 255, 0.15)',
     overflow: 'hidden',
+    minHeight: 37,
+    minWidth: 120,
+    justifyContent: 'center',
+  },
+  ctaButtonGradientFix: {
+    borderWidth: 0,
+    backgroundColor: 'transparent',
+    paddingVertical: 0,
+    borderRadius: 13,
   },
   ctaButtonCurrent: {
-    backgroundColor: 'rgba(0, 255, 163, 0.1)',
-    borderColor: 'rgba(0, 255, 163, 0.3)',
+    backgroundColor: 'rgba(0, 255, 163, 0.11)',
+    borderColor: 'rgba(0, 255, 163, 0.21)',
   },
   ctaButtonGradient: {
     borderWidth: 0,
@@ -727,63 +782,70 @@ const styles = StyleSheet.create({
   },
   buttonGradient: {
     width: '100%',
-    paddingVertical: 16,
-    borderRadius: 16,
+    paddingVertical: 0,
+    borderRadius: 13,
     alignItems: 'center',
+    justifyContent: 'center',
+    minHeight: 37,
+    minWidth: 120,
   },
   ctaButtonText: {
-    fontSize: 16,
+    fontSize: 14.5,
     fontWeight: '600',
     color: '#FFFFFF',
     letterSpacing: 0.3,
+    textAlign: 'center',
   },
   ctaButtonTextCurrent: {
     color: '#00FFA3',
   },
   ctaButtonTextGradient: {
-    fontSize: 16,
+    fontSize: 14.5,
     fontWeight: '600',
     color: '#FFFFFF',
     letterSpacing: 0.3,
+    textAlign: 'center',
+    includeFontPadding: false,
+    paddingHorizontal: 4,
   },
   indicatorContainer: {
     flexDirection: 'row',
     justifyContent: 'center',
     alignItems: 'center',
-    paddingVertical: 24,
+    paddingVertical: 13,
   },
   indicatorDot: {
-    width: 6,
-    height: 6,
+    width: 5,
+    height: 5,
     borderRadius: 3,
     backgroundColor: 'rgba(255, 255, 255, 0.3)',
-    marginHorizontal: 4,
+    marginHorizontal: 3,
   },
   indicatorDotActive: {
-    width: 24,
+    width: 18,
     backgroundColor: '#00FFA3',
   },
   errorContainer: {
     flex: 1,
     justifyContent: 'center',
     alignItems: 'center',
-    padding: 20,
+    padding: 15,
   },
   errorText: {
     color: 'rgba(255, 255, 255, 0.7)',
-    fontSize: 16,
-    marginBottom: 20,
+    fontSize: 14,
+    marginBottom: 14,
     textAlign: 'center',
   },
   retryButton: {
     backgroundColor: '#00CFFF',
-    paddingHorizontal: 24,
-    paddingVertical: 12,
-    borderRadius: 12,
+    paddingHorizontal: 17,
+    paddingVertical: 9,
+    borderRadius: 9,
   },
   retryButtonText: {
     color: '#000000',
     fontWeight: '600',
-    fontSize: 16,
+    fontSize: 14,
   },
 });

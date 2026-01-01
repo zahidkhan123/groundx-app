@@ -14,6 +14,12 @@ export interface AppConfig {
   }>;
   facilities: Array<{ _id: string; name: string }>;
   groundTypes: Array<{ _id: string; name: string }>;
+  paymentMethods: Array<{ _id: string; name: string; value: string }>;
+  uiSettings?: {
+    logoBlinking?: 'heartbeat' | 'blink' | 'none';
+    whatsappNumber?: string;
+    [key: string]: any;
+  };
   lastUpdated: string;
 }
 
@@ -68,13 +74,47 @@ const fetchAppConfig = async (): Promise<AppConfig> => {
   try {
     const response = await api.get('/config/app-config');
     
-    if (response.data && response.data.success && response.data.data) {
-      return response.data.data;
+    // Check if response has the expected structure
+    if (!response.data) {
+      console.error('No response data received');
+      throw new Error('No response data received');
     }
     
-    throw new Error('Invalid response format');
+    // Handle both direct data and wrapped response formats
+    let config: AppConfig;
+    
+    if (response.data.success && response.data.data) {
+      // Standard format: { success: true, data: {...} }
+      config = response.data.data;
+    } else if (response.data.sports || response.data.states) {
+      // Direct format: { sports: [...], states: [...], ... }
+      config = response.data;
+    } else {
+      // Unknown format
+      console.error('Invalid response format. Response:', JSON.stringify(response.data, null, 2));
+      throw new Error('Invalid response format');
+    }
+    
+    // Ensure uiSettings exists (can be empty object)
+    if (!config.uiSettings) {
+      config.uiSettings = {};
+    }
+    
+    // Ensure all required fields exist with defaults
+    if (!config.sports) config.sports = [];
+    if (!config.states) config.states = [];
+    if (!config.facilities) config.facilities = [];
+    if (!config.groundTypes) config.groundTypes = [];
+    if (!config.paymentMethods) config.paymentMethods = [];
+    if (!config.lastUpdated) config.lastUpdated = new Date().toISOString();
+    
+    return config;
   } catch (error: any) {
     console.error('Error fetching app config:', error);
+    if (error.response) {
+      console.error('Response status:', error.response.status);
+      console.error('Response data:', error.response.data);
+    }
     throw new Error(error.response?.data?.message || error.message || 'Failed to fetch app config');
   }
 };

@@ -62,6 +62,126 @@ if(NOT "${NEW_GLOB}" STREQUAL "${OLD_GLOB}")
   file(TOUCH_NOCREATE "/Users/macbook/Desktop/sportX/SportsHub/android/app/.cxx/RelWithDebInfo/3yi2q725/arm64-v8a/CMakeFiles/cmake.verify_globs")
 endif()
 
+# react_codegen_SRCS at /Users/macbook/Desktop/sportX/SportsHub/node_modules/@react-native-community/geolocation/android/build/generated/source/codegen/jni/CMakeLists.txt:9 (file)
+file(GLOB NEW_GLOB LIST_DIRECTORIES true "/Users/macbook/Desktop/sportX/SportsHub/node_modules/@react-native-community/geolocation/android/build/generated/source/codegen/jni/*.cpp")
+set(OLD_GLOB
+  "/Users/macbook/Desktop/sportX/SportsHub/node_modules/@react-native-community/geolocation/android/build/generated/source/codegen/jni/RNCGeolocationSpec-generated.cpp"
+  )
+if(NOT "${NEW_GLOB}" STREQUAL "${OLD_GLOB}")
+  message("-- GLOB mismatch!")
+  file(TOUCH_NOCREATE "/Users/macbook/Desktop/sportX/SportsHub/android/app/.cxx/RelWithDebInfo/3yi2q725/arm64-v8a/CMakeFiles/cmake.verify_globs")
+endif()
+
+# react_codegen_SRCS at /Users/macbook/Desktop/sportX/SportsHub/node_modules/@react-native-community/geolocation/android/build/generated/source/codegen/jni/CMakeLists.txt:9 (file)
+file(GLOB NEW_GLOB LIST_DIRECTORIES true "/Users/macbook/Desktop/sportX/SportsHub/node_modules/@react-native-community/geolocation/android/build/generated/source/codegen/jni/react/renderer/components/RNCGeolocationSpec/*.cpp")
+set(OLD_GLOB
+  "/Users/macbook/Desktop/sportX/SportsHub/node_modules/@react-native-community/geolocation/android/build/generated/source/codegen/jni/react/renderer/components/RNCGeolocationSpec/ComponentDescriptors.cpp"
+  "/Users/macbook/Desktop/sportX/SportsHub/node_modules/@react-native-community/geolocation/android/build/generated/source/codegen/jni/react/renderer/components/RNCGeolocationSpec/EventEmitters.cpp"
+  "/Users/macbook/Desktop/sportX/SportsHub/node_modules/@react-native-community/geolocation/android/build/generated/source/codegen/jni/react/renderer/components/RNCGeolocationSpec/Props.cpp"
+  "/Users/macbook/Desktop/sportX/SportsHub/node_modules/@react-native-community/geolocation/android/build/generated/source/codegen/jni/react/renderer/components/RNCGeolocationSpec/RNCGeolocationSpecJSI-generated.cpp"
+  "/Users/macbook/Desktop/sportX/SportsHub/node_modules/@react-native-community/geolocation/android/build/generated/source/codegen/jni/react/renderer/components/RNCGeolocationSpec/ShadowNodes.cpp"
+  "/Users/macbook/Desktop/sportX/SportsHub/node_modules/@react-native-community/geolocation/android/build/generated/source/codegen/jni/react/renderer/components/RNCGeolocationSpec/States.cpp"
+  )
+if(NOT "${NEW_GLOB}" STREQUAL "${OLD_GLOB}")
+  message("-- GLOB mismatch!")
+  file(TOUCH_NOCREATE "/Users/macbook/Desktop/sportX/SportsHub/android/app/.cxx/RelWithDebInfo/3yi2q725/arm64-v8a/CMakeFiles/cmake.verify_globs")
+endif()
+
+# LIB_CUSTOM_SRCS at /Users/macbook/Desktop/sportX/SportsHub/node_modules/@react-native-community/slider/android/src/main/jni/CMakeLists.txt:12 (file)
+file(GLOB NEW_GLOB LIST_DIRECTORIES true "/Users/macbook/Desktop/sportX/SportsHub/node_modules/@react-native-community/slider/android/src/main/jni/*.cpp")
+set(OLD_GLOB
+  )
+if(NOT "${NEW_GLOB}" STREQUAL "${OLD_GLOB}")
+  message("-- GLOB mismatch!")
+  file(TOUCH_NOCREATE "/Users/macbook/Desktop/sportX/SportsHub/android/app/.cxx/RelWithDebInfo/3yi2q725/arm64-v8a/CMakeFiles/cmake.verify_globs")
+endif()
+
+# LIB_CUSTOM_SRCS at /Users/macbook/Desktop/sportX/SportsHub/node_modules/@react-native-community/slider/android/src/main/jni/CMakeLists.txt:12 (file)
+file(GLOB NEW_GLOB LIST_DIRECTORIES true "/Users/macbook/Desktop/sportX/SportsHub/node_modules/@react-native-community/slider/android/src/main/jni/../../../../common/cpp/react/renderer/components/RNCSlider/*.cpp")
+set(OLD_GLOB
+  "/Users/macbook/Desktop/sportX/SportsHub/node_modules/@react-native-community/slider/android/src/main/jni/../../../../common/cpp/react/renderer/components/RNCSlider/RNCSliderMeasurementsManager.cpp"
+  "/Users/macbook/Desktop/sportX/SportsHub/node_modules/@react-native-community/slider/android/src/main/jni/../../../../common/cpp/react/renderer/components/RNCSlider/RNCSliderShadowNode.cpp"
+  )
+if(NOT "${NEW_GLOB}" STREQUAL "${OLD_GLOB}")
+  message("-- GLOB mismatch!")
+  file(TOUCH_NOCREATE "/Users/macbook/Desktop/sportX/SportsHub/android/app/.cxx/RelWithDebInfo/3yi2q725/arm64-v8a/CMakeFiles/cmake.verify_globs")
+endif()
+
+# LIB_CODEGEN_SRCS at /Users/macbook/Desktop/sportX/SportsHub/node_modules/@react-native-community/slider/android/src/main/jni/CMakeLists.txt:13 (file)
+file(GLOB NEW_GLOB LIST_DIRECTORIES true "/Users/macbook/Desktop/sportX/SportsHub/node_modules/@react-native-community/slider/android/src/main/jni/../../../build/generated/source/codegen/jni/*.cpp")
+set(OLD_GLOB
+  "/Users/macbook/Desktop/sportX/SportsHub/node_modules/@react-native-community/slider/android/src/main/jni/../../../build/generated/source/codegen/jni/RNCSlider-generated.cpp"
+  )
+if(NOT "${NEW_GLOB}" STREQUAL "${OLD_GLOB}")
+  message("-- GLOB mismatch!")
+  file(TOUCH_NOCREATE "/Users/macbook/Desktop/sportX/SportsHub/android/app/.cxx/RelWithDebInfo/3yi2q725/arm64-v8a/CMakeFiles/cmake.verify_globs")
+endif()
+
+# LIB_CODEGEN_SRCS at /Users/macbook/Desktop/sportX/SportsHub/node_modules/@react-native-community/slider/android/src/main/jni/CMakeLists.txt:13 (file)
+file(GLOB NEW_GLOB LIST_DIRECTORIES true "/Users/macbook/Desktop/sportX/SportsHub/node_modules/@react-native-community/slider/android/src/main/jni/../../../build/generated/source/codegen/jni/react/renderer/components/RNCSlider/*.cpp")
+set(OLD_GLOB
+  "/Users/macbook/Desktop/sportX/SportsHub/node_modules/@react-native-community/slider/android/src/main/jni/../../../build/generated/source/codegen/jni/react/renderer/components/RNCSlider/ComponentDescriptors.cpp"
+  "/Users/macbook/Desktop/sportX/SportsHub/node_modules/@react-native-community/slider/android/src/main/jni/../../../build/generated/source/codegen/jni/react/renderer/components/RNCSlider/EventEmitters.cpp"
+  "/Users/macbook/Desktop/sportX/SportsHub/node_modules/@react-native-community/slider/android/src/main/jni/../../../build/generated/source/codegen/jni/react/renderer/components/RNCSlider/Props.cpp"
+  "/Users/macbook/Desktop/sportX/SportsHub/node_modules/@react-native-community/slider/android/src/main/jni/../../../build/generated/source/codegen/jni/react/renderer/components/RNCSlider/RNCSliderJSI-generated.cpp"
+  "/Users/macbook/Desktop/sportX/SportsHub/node_modules/@react-native-community/slider/android/src/main/jni/../../../build/generated/source/codegen/jni/react/renderer/components/RNCSlider/ShadowNodes.cpp"
+  "/Users/macbook/Desktop/sportX/SportsHub/node_modules/@react-native-community/slider/android/src/main/jni/../../../build/generated/source/codegen/jni/react/renderer/components/RNCSlider/States.cpp"
+  )
+if(NOT "${NEW_GLOB}" STREQUAL "${OLD_GLOB}")
+  message("-- GLOB mismatch!")
+  file(TOUCH_NOCREATE "/Users/macbook/Desktop/sportX/SportsHub/android/app/.cxx/RelWithDebInfo/3yi2q725/arm64-v8a/CMakeFiles/cmake.verify_globs")
+endif()
+
+# react_codegen_SRCS at /Users/macbook/Desktop/sportX/SportsHub/node_modules/@react-native-documents/picker/android/build/generated/source/codegen/jni/CMakeLists.txt:9 (file)
+file(GLOB NEW_GLOB LIST_DIRECTORIES true "/Users/macbook/Desktop/sportX/SportsHub/node_modules/@react-native-documents/picker/android/build/generated/source/codegen/jni/*.cpp")
+set(OLD_GLOB
+  "/Users/macbook/Desktop/sportX/SportsHub/node_modules/@react-native-documents/picker/android/build/generated/source/codegen/jni/rndocumentpickerCGen-generated.cpp"
+  )
+if(NOT "${NEW_GLOB}" STREQUAL "${OLD_GLOB}")
+  message("-- GLOB mismatch!")
+  file(TOUCH_NOCREATE "/Users/macbook/Desktop/sportX/SportsHub/android/app/.cxx/RelWithDebInfo/3yi2q725/arm64-v8a/CMakeFiles/cmake.verify_globs")
+endif()
+
+# react_codegen_SRCS at /Users/macbook/Desktop/sportX/SportsHub/node_modules/@react-native-documents/picker/android/build/generated/source/codegen/jni/CMakeLists.txt:9 (file)
+file(GLOB NEW_GLOB LIST_DIRECTORIES true "/Users/macbook/Desktop/sportX/SportsHub/node_modules/@react-native-documents/picker/android/build/generated/source/codegen/jni/react/renderer/components/rndocumentpickerCGen/*.cpp")
+set(OLD_GLOB
+  "/Users/macbook/Desktop/sportX/SportsHub/node_modules/@react-native-documents/picker/android/build/generated/source/codegen/jni/react/renderer/components/rndocumentpickerCGen/ComponentDescriptors.cpp"
+  "/Users/macbook/Desktop/sportX/SportsHub/node_modules/@react-native-documents/picker/android/build/generated/source/codegen/jni/react/renderer/components/rndocumentpickerCGen/EventEmitters.cpp"
+  "/Users/macbook/Desktop/sportX/SportsHub/node_modules/@react-native-documents/picker/android/build/generated/source/codegen/jni/react/renderer/components/rndocumentpickerCGen/Props.cpp"
+  "/Users/macbook/Desktop/sportX/SportsHub/node_modules/@react-native-documents/picker/android/build/generated/source/codegen/jni/react/renderer/components/rndocumentpickerCGen/ShadowNodes.cpp"
+  "/Users/macbook/Desktop/sportX/SportsHub/node_modules/@react-native-documents/picker/android/build/generated/source/codegen/jni/react/renderer/components/rndocumentpickerCGen/States.cpp"
+  "/Users/macbook/Desktop/sportX/SportsHub/node_modules/@react-native-documents/picker/android/build/generated/source/codegen/jni/react/renderer/components/rndocumentpickerCGen/rndocumentpickerCGenJSI-generated.cpp"
+  )
+if(NOT "${NEW_GLOB}" STREQUAL "${OLD_GLOB}")
+  message("-- GLOB mismatch!")
+  file(TOUCH_NOCREATE "/Users/macbook/Desktop/sportX/SportsHub/android/app/.cxx/RelWithDebInfo/3yi2q725/arm64-v8a/CMakeFiles/cmake.verify_globs")
+endif()
+
+# react_codegen_SRCS at /Users/macbook/Desktop/sportX/SportsHub/node_modules/@react-native-documents/viewer/android/build/generated/source/codegen/jni/CMakeLists.txt:9 (file)
+file(GLOB NEW_GLOB LIST_DIRECTORIES true "/Users/macbook/Desktop/sportX/SportsHub/node_modules/@react-native-documents/viewer/android/build/generated/source/codegen/jni/*.cpp")
+set(OLD_GLOB
+  "/Users/macbook/Desktop/sportX/SportsHub/node_modules/@react-native-documents/viewer/android/build/generated/source/codegen/jni/rndocumentviewerCGen-generated.cpp"
+  )
+if(NOT "${NEW_GLOB}" STREQUAL "${OLD_GLOB}")
+  message("-- GLOB mismatch!")
+  file(TOUCH_NOCREATE "/Users/macbook/Desktop/sportX/SportsHub/android/app/.cxx/RelWithDebInfo/3yi2q725/arm64-v8a/CMakeFiles/cmake.verify_globs")
+endif()
+
+# react_codegen_SRCS at /Users/macbook/Desktop/sportX/SportsHub/node_modules/@react-native-documents/viewer/android/build/generated/source/codegen/jni/CMakeLists.txt:9 (file)
+file(GLOB NEW_GLOB LIST_DIRECTORIES true "/Users/macbook/Desktop/sportX/SportsHub/node_modules/@react-native-documents/viewer/android/build/generated/source/codegen/jni/react/renderer/components/rndocumentviewerCGen/*.cpp")
+set(OLD_GLOB
+  "/Users/macbook/Desktop/sportX/SportsHub/node_modules/@react-native-documents/viewer/android/build/generated/source/codegen/jni/react/renderer/components/rndocumentviewerCGen/ComponentDescriptors.cpp"
+  "/Users/macbook/Desktop/sportX/SportsHub/node_modules/@react-native-documents/viewer/android/build/generated/source/codegen/jni/react/renderer/components/rndocumentviewerCGen/EventEmitters.cpp"
+  "/Users/macbook/Desktop/sportX/SportsHub/node_modules/@react-native-documents/viewer/android/build/generated/source/codegen/jni/react/renderer/components/rndocumentviewerCGen/Props.cpp"
+  "/Users/macbook/Desktop/sportX/SportsHub/node_modules/@react-native-documents/viewer/android/build/generated/source/codegen/jni/react/renderer/components/rndocumentviewerCGen/ShadowNodes.cpp"
+  "/Users/macbook/Desktop/sportX/SportsHub/node_modules/@react-native-documents/viewer/android/build/generated/source/codegen/jni/react/renderer/components/rndocumentviewerCGen/States.cpp"
+  "/Users/macbook/Desktop/sportX/SportsHub/node_modules/@react-native-documents/viewer/android/build/generated/source/codegen/jni/react/renderer/components/rndocumentviewerCGen/rndocumentviewerCGenJSI-generated.cpp"
+  )
+if(NOT "${NEW_GLOB}" STREQUAL "${OLD_GLOB}")
+  message("-- GLOB mismatch!")
+  file(TOUCH_NOCREATE "/Users/macbook/Desktop/sportX/SportsHub/android/app/.cxx/RelWithDebInfo/3yi2q725/arm64-v8a/CMakeFiles/cmake.verify_globs")
+endif()
+
 # react_codegen_SRCS at /Users/macbook/Desktop/sportX/SportsHub/node_modules/@react-native-google-signin/google-signin/android/build/generated/source/codegen/jni/CMakeLists.txt:9 (file)
 file(GLOB NEW_GLOB LIST_DIRECTORIES true "/Users/macbook/Desktop/sportX/SportsHub/node_modules/@react-native-google-signin/google-signin/android/build/generated/source/codegen/jni/*.cpp")
 set(OLD_GLOB
@@ -162,31 +282,6 @@ set(OLD_GLOB
   "/Users/macbook/Desktop/sportX/SportsHub/node_modules/react-native-bootsplash/android/build/generated/source/codegen/jni/react/renderer/components/RNBootSplashSpec/RNBootSplashSpecJSI-generated.cpp"
   "/Users/macbook/Desktop/sportX/SportsHub/node_modules/react-native-bootsplash/android/build/generated/source/codegen/jni/react/renderer/components/RNBootSplashSpec/ShadowNodes.cpp"
   "/Users/macbook/Desktop/sportX/SportsHub/node_modules/react-native-bootsplash/android/build/generated/source/codegen/jni/react/renderer/components/RNBootSplashSpec/States.cpp"
-  )
-if(NOT "${NEW_GLOB}" STREQUAL "${OLD_GLOB}")
-  message("-- GLOB mismatch!")
-  file(TOUCH_NOCREATE "/Users/macbook/Desktop/sportX/SportsHub/android/app/.cxx/RelWithDebInfo/3yi2q725/arm64-v8a/CMakeFiles/cmake.verify_globs")
-endif()
-
-# react_codegen_SRCS at /Users/macbook/Desktop/sportX/SportsHub/node_modules/react-native-document-picker/android/build/generated/source/codegen/jni/CMakeLists.txt:9 (file)
-file(GLOB NEW_GLOB LIST_DIRECTORIES true "/Users/macbook/Desktop/sportX/SportsHub/node_modules/react-native-document-picker/android/build/generated/source/codegen/jni/*.cpp")
-set(OLD_GLOB
-  "/Users/macbook/Desktop/sportX/SportsHub/node_modules/react-native-document-picker/android/build/generated/source/codegen/jni/rndocumentpicker-generated.cpp"
-  )
-if(NOT "${NEW_GLOB}" STREQUAL "${OLD_GLOB}")
-  message("-- GLOB mismatch!")
-  file(TOUCH_NOCREATE "/Users/macbook/Desktop/sportX/SportsHub/android/app/.cxx/RelWithDebInfo/3yi2q725/arm64-v8a/CMakeFiles/cmake.verify_globs")
-endif()
-
-# react_codegen_SRCS at /Users/macbook/Desktop/sportX/SportsHub/node_modules/react-native-document-picker/android/build/generated/source/codegen/jni/CMakeLists.txt:9 (file)
-file(GLOB NEW_GLOB LIST_DIRECTORIES true "/Users/macbook/Desktop/sportX/SportsHub/node_modules/react-native-document-picker/android/build/generated/source/codegen/jni/react/renderer/components/rndocumentpicker/*.cpp")
-set(OLD_GLOB
-  "/Users/macbook/Desktop/sportX/SportsHub/node_modules/react-native-document-picker/android/build/generated/source/codegen/jni/react/renderer/components/rndocumentpicker/ComponentDescriptors.cpp"
-  "/Users/macbook/Desktop/sportX/SportsHub/node_modules/react-native-document-picker/android/build/generated/source/codegen/jni/react/renderer/components/rndocumentpicker/EventEmitters.cpp"
-  "/Users/macbook/Desktop/sportX/SportsHub/node_modules/react-native-document-picker/android/build/generated/source/codegen/jni/react/renderer/components/rndocumentpicker/Props.cpp"
-  "/Users/macbook/Desktop/sportX/SportsHub/node_modules/react-native-document-picker/android/build/generated/source/codegen/jni/react/renderer/components/rndocumentpicker/ShadowNodes.cpp"
-  "/Users/macbook/Desktop/sportX/SportsHub/node_modules/react-native-document-picker/android/build/generated/source/codegen/jni/react/renderer/components/rndocumentpicker/States.cpp"
-  "/Users/macbook/Desktop/sportX/SportsHub/node_modules/react-native-document-picker/android/build/generated/source/codegen/jni/react/renderer/components/rndocumentpicker/rndocumentpickerJSI-generated.cpp"
   )
 if(NOT "${NEW_GLOB}" STREQUAL "${OLD_GLOB}")
   message("-- GLOB mismatch!")
@@ -326,6 +421,7 @@ endif()
 # LIB_CUSTOM_SRCS at /Users/macbook/Desktop/sportX/SportsHub/node_modules/react-native-screens/android/src/main/jni/CMakeLists.txt:23 (file)
 file(GLOB NEW_GLOB LIST_DIRECTORIES true "/Users/macbook/Desktop/sportX/SportsHub/node_modules/react-native-screens/android/src/main/jni/../../../../common/cpp/react/renderer/components/rnscreens/*.cpp")
 set(OLD_GLOB
+  "/Users/macbook/Desktop/sportX/SportsHub/node_modules/react-native-screens/android/src/main/jni/../../../../common/cpp/react/renderer/components/rnscreens/RNSBottomTabsAccessoryShadowNode.cpp"
   "/Users/macbook/Desktop/sportX/SportsHub/node_modules/react-native-screens/android/src/main/jni/../../../../common/cpp/react/renderer/components/rnscreens/RNSBottomTabsShadowNode.cpp"
   "/Users/macbook/Desktop/sportX/SportsHub/node_modules/react-native-screens/android/src/main/jni/../../../../common/cpp/react/renderer/components/rnscreens/RNSBottomTabsState.cpp"
   "/Users/macbook/Desktop/sportX/SportsHub/node_modules/react-native-screens/android/src/main/jni/../../../../common/cpp/react/renderer/components/rnscreens/RNSFullWindowOverlayShadowNode.cpp"
@@ -333,6 +429,7 @@ set(OLD_GLOB
   "/Users/macbook/Desktop/sportX/SportsHub/node_modules/react-native-screens/android/src/main/jni/../../../../common/cpp/react/renderer/components/rnscreens/RNSSafeAreaViewShadowNode.cpp"
   "/Users/macbook/Desktop/sportX/SportsHub/node_modules/react-native-screens/android/src/main/jni/../../../../common/cpp/react/renderer/components/rnscreens/RNSSafeAreaViewState.cpp"
   "/Users/macbook/Desktop/sportX/SportsHub/node_modules/react-native-screens/android/src/main/jni/../../../../common/cpp/react/renderer/components/rnscreens/RNSScreenShadowNode.cpp"
+  "/Users/macbook/Desktop/sportX/SportsHub/node_modules/react-native-screens/android/src/main/jni/../../../../common/cpp/react/renderer/components/rnscreens/RNSScreenShadowNodeCommitHook.cpp"
   "/Users/macbook/Desktop/sportX/SportsHub/node_modules/react-native-screens/android/src/main/jni/../../../../common/cpp/react/renderer/components/rnscreens/RNSScreenStackHeaderConfigShadowNode.cpp"
   "/Users/macbook/Desktop/sportX/SportsHub/node_modules/react-native-screens/android/src/main/jni/../../../../common/cpp/react/renderer/components/rnscreens/RNSScreenStackHeaderConfigState.cpp"
   "/Users/macbook/Desktop/sportX/SportsHub/node_modules/react-native-screens/android/src/main/jni/../../../../common/cpp/react/renderer/components/rnscreens/RNSScreenStackHeaderSubviewShadowNode.cpp"
@@ -363,6 +460,44 @@ set(OLD_GLOB
   "/Users/macbook/Desktop/sportX/SportsHub/node_modules/react-native-screens/android/src/main/jni/../../../build/generated/source/codegen/jni/react/renderer/components/rnscreens/ShadowNodes.cpp"
   "/Users/macbook/Desktop/sportX/SportsHub/node_modules/react-native-screens/android/src/main/jni/../../../build/generated/source/codegen/jni/react/renderer/components/rnscreens/States.cpp"
   "/Users/macbook/Desktop/sportX/SportsHub/node_modules/react-native-screens/android/src/main/jni/../../../build/generated/source/codegen/jni/react/renderer/components/rnscreens/rnscreensJSI-generated.cpp"
+  )
+if(NOT "${NEW_GLOB}" STREQUAL "${OLD_GLOB}")
+  message("-- GLOB mismatch!")
+  file(TOUCH_NOCREATE "/Users/macbook/Desktop/sportX/SportsHub/android/app/.cxx/RelWithDebInfo/3yi2q725/arm64-v8a/CMakeFiles/cmake.verify_globs")
+endif()
+
+# rnsvg_SRCS at /Users/macbook/Desktop/sportX/SportsHub/node_modules/react-native-svg/android/src/main/jni/CMakeLists.txt:10 (file)
+file(GLOB NEW_GLOB LIST_DIRECTORIES true "/Users/macbook/Desktop/sportX/SportsHub/node_modules/react-native-svg/android/src/main/jni/*.cpp")
+set(OLD_GLOB
+  "/Users/macbook/Desktop/sportX/SportsHub/node_modules/react-native-svg/android/src/main/jni/rnsvg.cpp"
+  )
+if(NOT "${NEW_GLOB}" STREQUAL "${OLD_GLOB}")
+  message("-- GLOB mismatch!")
+  file(TOUCH_NOCREATE "/Users/macbook/Desktop/sportX/SportsHub/android/app/.cxx/RelWithDebInfo/3yi2q725/arm64-v8a/CMakeFiles/cmake.verify_globs")
+endif()
+
+# rnsvg_SRCS at /Users/macbook/Desktop/sportX/SportsHub/node_modules/react-native-svg/android/src/main/jni/CMakeLists.txt:10 (file)
+file(GLOB NEW_GLOB LIST_DIRECTORIES true "/Users/macbook/Desktop/sportX/SportsHub/node_modules/react-native-svg/android/src/main/jni/../../../../common/cpp/react/renderer/components/rnsvg/*.cpp")
+set(OLD_GLOB
+  "/Users/macbook/Desktop/sportX/SportsHub/node_modules/react-native-svg/android/src/main/jni/../../../../common/cpp/react/renderer/components/rnsvg/RNSVGImageShadowNode.cpp"
+  "/Users/macbook/Desktop/sportX/SportsHub/node_modules/react-native-svg/android/src/main/jni/../../../../common/cpp/react/renderer/components/rnsvg/RNSVGImageState.cpp"
+  "/Users/macbook/Desktop/sportX/SportsHub/node_modules/react-native-svg/android/src/main/jni/../../../../common/cpp/react/renderer/components/rnsvg/RNSVGLayoutableShadowNode.cpp"
+  "/Users/macbook/Desktop/sportX/SportsHub/node_modules/react-native-svg/android/src/main/jni/../../../../common/cpp/react/renderer/components/rnsvg/RNSVGShadowNodes.cpp"
+  )
+if(NOT "${NEW_GLOB}" STREQUAL "${OLD_GLOB}")
+  message("-- GLOB mismatch!")
+  file(TOUCH_NOCREATE "/Users/macbook/Desktop/sportX/SportsHub/android/app/.cxx/RelWithDebInfo/3yi2q725/arm64-v8a/CMakeFiles/cmake.verify_globs")
+endif()
+
+# rnsvg_codegen_SRCS at /Users/macbook/Desktop/sportX/SportsHub/node_modules/react-native-svg/android/src/main/jni/CMakeLists.txt:11 (file)
+file(GLOB NEW_GLOB LIST_DIRECTORIES true "/Users/macbook/Desktop/sportX/SportsHub/node_modules/react-native-svg/android/src/main/jni/../../../build/generated/source/codegen/jni/react/renderer/components/rnsvg/*cpp")
+set(OLD_GLOB
+  "/Users/macbook/Desktop/sportX/SportsHub/node_modules/react-native-svg/android/src/main/jni/../../../build/generated/source/codegen/jni/react/renderer/components/rnsvg/ComponentDescriptors.cpp"
+  "/Users/macbook/Desktop/sportX/SportsHub/node_modules/react-native-svg/android/src/main/jni/../../../build/generated/source/codegen/jni/react/renderer/components/rnsvg/EventEmitters.cpp"
+  "/Users/macbook/Desktop/sportX/SportsHub/node_modules/react-native-svg/android/src/main/jni/../../../build/generated/source/codegen/jni/react/renderer/components/rnsvg/Props.cpp"
+  "/Users/macbook/Desktop/sportX/SportsHub/node_modules/react-native-svg/android/src/main/jni/../../../build/generated/source/codegen/jni/react/renderer/components/rnsvg/ShadowNodes.cpp"
+  "/Users/macbook/Desktop/sportX/SportsHub/node_modules/react-native-svg/android/src/main/jni/../../../build/generated/source/codegen/jni/react/renderer/components/rnsvg/States.cpp"
+  "/Users/macbook/Desktop/sportX/SportsHub/node_modules/react-native-svg/android/src/main/jni/../../../build/generated/source/codegen/jni/react/renderer/components/rnsvg/rnsvgJSI-generated.cpp"
   )
 if(NOT "${NEW_GLOB}" STREQUAL "${OLD_GLOB}")
   message("-- GLOB mismatch!")

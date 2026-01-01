@@ -76,7 +76,7 @@ export const ProfileHeaderCard: React.FC<ProfileHeaderCardProps> = ({
 
 const styles = StyleSheet.create({
   header: {
-    paddingTop: 20,
+    paddingTop: 0,
     paddingBottom: 32,
     paddingHorizontal: 20,
     backgroundColor: 'rgba(0, 0, 0, 0.3)',

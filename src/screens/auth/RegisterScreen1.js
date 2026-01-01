@@ -190,7 +190,7 @@ const RegisterScreen1 = () => {
                 <Text style={styles.progressStepText}>Sign Up</Text>
               </View>
             </View>
-            <Text style={styles.title}>Create your SportX Account</Text>
+            <Text style={styles.title}>Create your Playlio Account</Text>
             <Text style={styles.subtitle}>Step 1 of 2: Basic Information</Text>
           </View>
 

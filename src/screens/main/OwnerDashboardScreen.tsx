@@ -1,4 +1,4 @@
-// path: SportsHub/src/screens/main/OwnerDashboardScreen.tsx
+// path: Playlio/src/screens/main/OwnerDashboardScreen.tsx
 import React, { useState, useEffect, useRef } from 'react';
 import {
   View,
@@ -129,7 +129,7 @@ export default function OwnerDashboardScreen({
 
   return (
     <LinearGradient colors={['#000000', '#0d0d3a', '#1a1a2e']} style={styles.container}>
-      <SafeAreaView style={styles.safeArea}>
+      {/* <SafeAreaView style={styles.safeArea}> */}
         <ScrollView
           ref={scrollViewRef}
           style={styles.scrollView}
@@ -202,6 +202,13 @@ export default function OwnerDashboardScreen({
             <Icon name="cash-outline" size={24} color="#00FFA3" />
             <Text style={styles.actionButtonText}>Earnings</Text>
           </TouchableOpacity>
+          <TouchableOpacity
+            style={styles.actionButton}
+            onPress={() => navigation.navigate('AnalyticsDashboard')}
+          >
+            <Icon name="analytics-outline" size={24} color="#00FFA3" />
+            <Text style={styles.actionButtonText}>Analytics</Text>
+          </TouchableOpacity>
         </View>
 
         <View style={styles.section}>
@@ -250,7 +257,7 @@ export default function OwnerDashboardScreen({
           )}
         </View>
         </ScrollView>
-      </SafeAreaView>
+      {/* </SafeAreaView> */}
     </LinearGradient>
   );
 }

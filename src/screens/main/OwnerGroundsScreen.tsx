@@ -1,4 +1,4 @@
-// path: SportsHub/src/screens/main/OwnerGroundsScreen.tsx
+// path: Playlio/src/screens/main/OwnerGroundsScreen.tsx
 import React, { useState, useEffect } from 'react';
 import {
   View,
@@ -281,7 +281,9 @@ export default function OwnerGroundsScreen({ navigation }: OwnerGroundsScreenPro
     );
   };
 
-  const renderGroundItem = ({ item }: { item: Ground }) => (
+  const renderGroundItem = ({ item }: { item: Ground }) => {
+    console.log('item', item);
+    return (
     <TouchableOpacity
       style={styles.groundCard}
       onPress={() => navigation.navigate('GroundDetail', { groundId: item._id })}
@@ -326,6 +328,7 @@ export default function OwnerGroundsScreen({ navigation }: OwnerGroundsScreenPro
       </View>
     </TouchableOpacity>
   );
+}
 
   if (loading) {
     return (
@@ -395,7 +398,9 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    padding: 16,
+    paddingHorizontal: 16,
+    paddingBottom: 16,
+    paddingTop: 0,
     backgroundColor: 'rgba(255, 255, 255, 0.05)',
     borderBottomWidth: 1,
     borderBottomColor: 'rgba(255, 255, 255, 0.1)',

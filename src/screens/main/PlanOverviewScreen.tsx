@@ -16,7 +16,7 @@ import { useNavigation } from '@react-navigation/native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import LinearGradient from 'react-native-linear-gradient';
 import Icon from 'react-native-vector-icons/Ionicons';
-import { getMyPlan, PlanResponse } from '../../api/plan';
+import { getMyPlan, PlanResponse, getSubscriptionStatus, SubscriptionStatus } from '../../api/plan';
 
 // Enable LayoutAnimation on Android
 if (Platform.OS === 'android' && UIManager.setLayoutAnimationEnabledExperimental) {
@@ -89,6 +89,7 @@ const ProgressCard: React.FC<ProgressCardProps> = ({ label, used, limit, color }
 export default function PlanOverviewScreen() {
   const navigation = useNavigation();
   const [planData, setPlanData] = useState<PlanResponse | null>(null);
+  const [subscriptionStatus, setSubscriptionStatus] = useState<SubscriptionStatus | null>(null);
   const [loading, setLoading] = useState(true);
   const fadeAnim = useRef(new Animated.Value(1)).current; // Start visible
   const cardScale = useRef(new Animated.Value(1)).current; // Start at normal scale
@@ -131,7 +132,11 @@ export default function PlanOverviewScreen() {
   const loadPlan = async () => {
     try {
       setLoading(true);
-      const data = await getMyPlan();
+      const [data, status] = await Promise.all([
+        getMyPlan(),
+        getSubscriptionStatus().catch(() => null), // Don't fail if status check fails
+      ]);
+      
       console.log('PlanOverviewScreen - Plan data received:', JSON.stringify(data, null, 2));
       
       if (!data) {
@@ -149,6 +154,7 @@ export default function PlanOverviewScreen() {
       }
 
       setPlanData(data);
+      setSubscriptionStatus(status);
       LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
     } catch (error: any) {
       console.error('Error loading plan:', error);
@@ -278,6 +284,48 @@ export default function PlanOverviewScreen() {
       ? safeEarnings.totalCommission * (10 / 10)
       : 0;
 
+  // Render subscription status warning
+  const renderSubscriptionWarning = () => {
+    if (!subscriptionStatus) return null;
+
+    const { isExpired, isInGracePeriod, daysUntilExpiry, daysInGracePeriod, gracePeriodEndDate } = subscriptionStatus;
+
+    if (isExpired && !isInGracePeriod) {
+      return (
+        <View style={styles.warningBanner}>
+          <Icon name="warning" size={20} color="#FF6B6B" />
+          <Text style={styles.warningText}>
+            Your subscription has expired. Please renew to continue using all features.
+          </Text>
+        </View>
+      );
+    }
+
+    if (isInGracePeriod) {
+      return (
+        <View style={styles.warningBanner}>
+          <Icon name="time-outline" size={20} color="#FFA500" />
+          <Text style={styles.warningText}>
+            Grace period active. {daysInGracePeriod} days remaining. Renew now to avoid service interruption.
+          </Text>
+        </View>
+      );
+    }
+
+    if (daysUntilExpiry !== undefined && daysUntilExpiry <= 7) {
+      return (
+        <View style={styles.warningBanner}>
+          <Icon name="alert-circle-outline" size={20} color="#FFA500" />
+          <Text style={styles.warningText}>
+            Your subscription expires in {daysUntilExpiry} days. Renew now to avoid interruption.
+          </Text>
+        </View>
+      );
+    }
+
+    return null;
+  };
+
   return (
     <LinearGradient colors={GRADIENT_COLORS} style={styles.container}>
       <SafeAreaView style={styles.safeArea}>
@@ -290,6 +338,9 @@ export default function PlanOverviewScreen() {
             <Icon name="arrow-back" size={24} color="rgba(255, 255, 255, 0.9)" />
           </TouchableOpacity>
         </View>
+        
+        {/* Subscription Status Warning */}
+        {renderSubscriptionWarning()}
 
         <Animated.View style={[styles.content, { opacity: fadeAnim }]}>
           <ScrollView
@@ -407,7 +458,12 @@ export default function PlanOverviewScreen() {
                   </Text>
                 </View>
                 <View style={[styles.earningsRow, styles.netEarningsRow]}>
-                  <Text style={styles.netEarningsLabel}>Your Earnings</Text>
+                  <View style={styles.netEarningsLabelContainer}>
+                    <Text style={styles.netEarningsLabel}>Your Earnings</Text>
+                    <Text style={styles.netEarningsSubtext}>
+                      (Net payout after platform fees)
+                    </Text>
+                  </View>
                   <Text style={styles.netEarningsValue}>
                     PKR {safeEarnings.netEarnings.toLocaleString()}
                   </Text>
@@ -429,20 +485,20 @@ export default function PlanOverviewScreen() {
             <View style={styles.actionsSection}>
               {/* Primary Button */}
               <Animated.View style={{ transform: [{ scale: buttonScale }] }}>
-                <TouchableOpacity
-                  style={styles.upgradeButton}
-                  onPress={handleButtonPress}
-                  activeOpacity={0.9}
+                <LinearGradient
+                  colors={['#8B5CF6', '#3B82F6']}
+                  start={{ x: 0, y: 0 }}
+                  end={{ x: 1, y: 0 }}
+                  style={styles.upgradeButtonGradient}
                 >
-                  <LinearGradient
-                    colors={['#8B5CF6', '#3B82F6']}
-                    start={{ x: 0, y: 0 }}
-                    end={{ x: 1, y: 0 }}
-                    style={styles.upgradeButtonGradient}
+                  <TouchableOpacity
+                    style={styles.upgradeButton}
+                    onPress={handleButtonPress}
+                    activeOpacity={0.9}
                   >
                     <Text style={styles.upgradeButtonText}>Explore Premium Plans</Text>
-                  </LinearGradient>
-                </TouchableOpacity>
+                  </TouchableOpacity>
+                </LinearGradient>
               </Animated.View>
 
               {/* Secondary Actions */}
@@ -678,10 +734,18 @@ const styles = StyleSheet.create({
     color: 'rgba(255, 107, 107, 0.9)',
     fontWeight: '600',
   },
+  netEarningsLabelContainer: {
+    flex: 1,
+  },
   netEarningsLabel: {
     fontSize: 16,
     color: '#00FFA3',
     fontWeight: '600',
+  },
+  netEarningsSubtext: {
+    fontSize: 11,
+    color: 'rgba(0, 255, 163, 0.6)',
+    marginTop: 2,
   },
   netEarningsValue: {
     fontSize: 20,
@@ -709,19 +773,25 @@ const styles = StyleSheet.create({
     paddingHorizontal: 20,
   },
   upgradeButton: {
+    paddingVertical: 18,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: 'transparent',
+    width: '100%',
+  },
+  upgradeButtonGradient: {
     borderRadius: 16,
-    overflow: 'hidden',
     marginBottom: 20,
     shadowColor: '#8B5CF6',
     shadowOffset: { width: 0, height: 4 },
     shadowOpacity: 0.3,
     shadowRadius: 8,
     elevation: 8,
-  },
-  upgradeButtonGradient: {
-    paddingVertical: 18,
-    alignItems: 'center',
-    justifyContent: 'center',
+    overflow: 'hidden',
+    ...(Platform.OS === 'ios' && {
+      // iOS specific fixes
+      backgroundColor: 'transparent',
+    }),
   },
   upgradeButtonText: {
     color: '#FFFFFF',
@@ -748,6 +818,25 @@ const styles = StyleSheet.create({
   secondaryButtonText: {
     color: 'rgba(255, 255, 255, 0.7)',
     fontSize: 15,
+    fontWeight: '500',
+  },
+  warningBanner: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: 'rgba(255, 107, 107, 0.15)',
+    borderLeftWidth: 4,
+    borderLeftColor: '#FF6B6B',
+    borderRadius: 8,
+    padding: 12,
+    marginHorizontal: 20,
+    marginTop: 10,
+    marginBottom: 10,
+  },
+  warningText: {
+    color: '#FFFFFF',
+    fontSize: 13,
+    marginLeft: 10,
+    flex: 1,
     fontWeight: '500',
   },
   errorContainer: {

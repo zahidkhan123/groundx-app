@@ -1,4 +1,4 @@
-// path: SportsHub/src/screens/main/AddGroundLocationScreen.tsx
+// path: Playlio/src/screens/main/AddGroundLocationScreen.tsx
 import React, { useState, useEffect } from 'react';
 import {
   View,
@@ -49,7 +49,7 @@ export default function AddGroundLocationScreen({
           PermissionsAndroid.PERMISSIONS.ACCESS_FINE_LOCATION,
           {
             title: 'Location Permission',
-            message: 'SportsHub needs access to your location to set ground coordinates',
+            message: 'Playlio needs access to your location to set ground coordinates',
             buttonNeutral: 'Ask Me Later',
             buttonNegative: 'Cancel',
             buttonPositive: 'OK',
@@ -95,11 +95,11 @@ export default function AddGroundLocationScreen({
           const { latitude, longitude } = position.coords;
           setLocation({ lat: latitude, lng: longitude });
           setLoading(false);
-          Toast.show({
-            type: 'success',
-            text1: 'Location Captured',
-            text2: 'You can now adjust the pin on the map',
-          });
+          // Toast.show({
+          //   type: 'success',
+          //   text1: 'Location Captured',
+          //   text2: 'You can now adjust the pin on the map',
+          // });
         },
         (error: any) => {
           console.error('Location error:', error);

@@ -1,4 +1,4 @@
-// path: SportsHub/src/screens/main/PricingManagementScreen.tsx
+// path: Playlio/src/screens/main/PricingManagementScreen.tsx
 import React, { useState, useEffect } from 'react';
 import {
   View,

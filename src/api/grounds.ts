@@ -1,4 +1,4 @@
-// path: SportsHub/src/api/grounds.ts
+// path: Playlio/src/api/grounds.ts
 import { api } from '../services/api';
 
 export interface Ground {
@@ -65,6 +65,7 @@ export interface GroundFilters {
   page?: number;
   limit?: number;
   search?: string;
+  featured?: boolean;
 }
 
 export interface CreateGroundData {
@@ -243,6 +244,45 @@ export const groundsAPI = {
       startTime,
       endTime,
       date,
+    });
+    return response.data;
+  },
+
+  // Slot Demand Psychology Layer APIs
+  trackSlotViewer: async (groundId: string, date: string, startTime: string, endTime: string, sessionId: string) => {
+    const response = await api.post(`/grounds/${groundId}/slots/track-viewer`, {
+      date,
+      startTime,
+      endTime,
+      sessionId,
+    });
+    return response.data;
+  },
+
+  removeSlotViewer: async (groundId: string, date: string, startTime: string, endTime: string, sessionId: string) => {
+    const response = await api.post(`/grounds/${groundId}/slots/remove-viewer`, {
+      date,
+      startTime,
+      endTime,
+      sessionId,
+    });
+    return response.data;
+  },
+
+  createSlotHold: async (groundId: string, date: string, startTime: string, endTime: string) => {
+    const response = await api.post(`/grounds/${groundId}/slots/hold`, {
+      date,
+      startTime,
+      endTime,
+    });
+    return response.data;
+  },
+
+  releaseSlotHold: async (groundId: string, date: string, startTime: string, endTime: string) => {
+    const response = await api.post(`/grounds/${groundId}/slots/release-hold`, {
+      date,
+      startTime,
+      endTime,
     });
     return response.data;
   },

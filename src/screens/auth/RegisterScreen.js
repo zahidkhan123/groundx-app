@@ -269,7 +269,7 @@ const RegisterScreen = () => {
           showsVerticalScrollIndicator={false}
         >
           <View style={styles.header}>
-            <Text style={styles.title}>Create your SportX Account</Text>
+            <Text style={styles.title}>Create your Playlio Account</Text>
           </View>
 
           <View style={styles.formContainer}>

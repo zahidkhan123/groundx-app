@@ -6,11 +6,17 @@ import {
   StyleSheet,
   ActivityIndicator,
   TouchableOpacity,
+  ScrollView,
+  Dimensions,
 } from 'react-native';
 import { EnhancedGroundCard } from './EnhancedGroundCard';
-import { homepageAPI, Ground } from '../../api/homepage';
+import { homepageAPI } from '../../api/homepage';
+import { Ground } from '../../api/grounds';
 import { useNavigation } from '@react-navigation/native';
 import Toast from 'react-native-toast-message';
+
+const { width } = Dimensions.get('window');
+const CARD_WIDTH = (width - 48) / 2; // Same width as grid cards for consistency
 
 export const FeaturedGroundList: React.FC = () => {
   const navigation = useNavigation();
@@ -41,7 +47,7 @@ export const FeaturedGroundList: React.FC = () => {
       // Silently fail if tracking fails
     });
 
-    navigation.navigate('GroundDetail' as never, { groundId: ground._id } as never);
+    (navigation as any).navigate('GroundDetail', { groundId: ground._id });
   };
 
   const handleFavoritePress = (groundId: string) => {
@@ -54,7 +60,7 @@ export const FeaturedGroundList: React.FC = () => {
   };
 
   const handleViewAll = () => {
-    navigation.navigate('GroundsList' as never, { featured: true } as never);
+    (navigation as any).navigate('GroundsList', { featured: true });
   };
 
   if (loading) {
@@ -77,18 +83,25 @@ export const FeaturedGroundList: React.FC = () => {
           <Text style={styles.viewAll}>View All</Text>
         </TouchableOpacity>
       </View>
-      <View style={styles.groundsGrid}>
+      <ScrollView
+        horizontal
+        showsHorizontalScrollIndicator={false}
+        contentContainerStyle={styles.groundsContainer}
+      >
         {grounds.map((ground) => (
-          <EnhancedGroundCard
-            key={ground._id}
-            ground={ground}
-            onPress={() => handleGroundPress(ground)}
-            onFavoritePress={handleFavoritePress}
-            isFavorite={false}
-            showAvailability={true}
-          />
+          <View key={ground._id} style={styles.cardWrapper}>
+            <EnhancedGroundCard
+              ground={ground}
+              onPress={() => handleGroundPress(ground)}
+              onFavoritePress={handleFavoritePress}
+              isFavorite={false}
+              showAvailability={true}
+              cardWidth={CARD_WIDTH}
+              showFeaturedChip={true}
+            />
+          </View>
         ))}
-      </View>
+      </ScrollView>
     </View>
   );
 };
@@ -114,11 +127,14 @@ const styles = StyleSheet.create({
     color: '#00FFA3',
     fontWeight: '600',
   },
-  groundsGrid: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    paddingHorizontal: 16,
-    justifyContent: 'space-between',
+  groundsContainer: {
+    paddingLeft: 16,
+    paddingRight: 16,
+  },
+  cardWrapper: {
+    width: CARD_WIDTH,
+    marginRight: 12,
+    overflow: 'hidden',
   },
   loadingContainer: {
     paddingVertical: 20,

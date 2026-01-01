@@ -1,4 +1,4 @@
-// path: SportsHub/src/screens/main/CreatePostScreen.js
+// path: Playlio/src/screens/main/CreatePostScreen.js
 import React from 'react';
 import { View, Text, StyleSheet, TouchableOpacity } from 'react-native';
 import LinearGradient from 'react-native-linear-gradient';

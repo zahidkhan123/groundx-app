@@ -141,7 +141,7 @@ const ProfileScreen = ({ navigation }) => {
       colors={['#000000', '#0d0d3a', '#1a1a2e']}
       style={styles.container}
     >
-      <SafeAreaView style={styles.safeArea} edges={['top']}>
+      {/* <SafeAreaView style={styles.safeArea} edges={['top']}> */}
         <ScrollView
           style={styles.scrollView}
           contentContainerStyle={{ paddingBottom: 100 }}
@@ -240,7 +240,7 @@ const ProfileScreen = ({ navigation }) => {
             </View>
           </View>
         </ScrollView>
-      </SafeAreaView>
+      {/* </SafeAreaView> */}
     </LinearGradient>
   );
 };

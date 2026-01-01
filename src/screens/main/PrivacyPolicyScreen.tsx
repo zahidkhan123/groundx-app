@@ -74,7 +74,7 @@ export default function PrivacyPolicyScreen({ navigation }: any) {
 
           <Text style={styles.sectionTitle}>6. Contact Us</Text>
           <Text style={styles.text}>
-            If you have questions about this Privacy Policy, please contact us at support@groundlyx.com
+            If you have questions about this Privacy Policy, please contact us at support@playlio.co
           </Text>
         </ScrollView>
       </SafeAreaView>

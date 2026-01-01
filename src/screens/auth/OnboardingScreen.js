@@ -19,34 +19,34 @@ const { width: SCREEN_WIDTH } = Dimensions.get('window');
 const onboardingData = [
   {
     id: 1,
-    title: 'Find Players & Join Teams',
+    title: 'Discover Sports Grounds',
     subtitle:
-      'Connect with players and teams in your area. Build your sports network.',
-    icon: 'people',
+      'Explore a wide variety of sports facilities in your area. Find the perfect ground for cricket, football, basketball, and more.',
+    icon: 'location',
     gradient: ['#4F9DED', '#00CFFF'],
   },
   {
     id: 2,
-    title: 'Book Grounds & Join Tournaments',
+    title: 'Easy Booking System',
     subtitle:
-      'Discover and book sports facilities. Join exciting tournaments near you.',
+      'Book your favorite sports ground in just a few taps. Select your preferred date and time slot with real-time availability.',
     icon: 'calendar',
     gradient: ['#00FFA3', '#00CFFF'],
   },
   {
     id: 3,
-    title: 'Hire Umpires, Scorers & Commentators',
+    title: 'Manage Your Bookings',
     subtitle:
-      'Find professional sports officials and commentators for your events.',
-    icon: 'mic',
+      'Keep track of all your bookings in one place. View details, check availability, and manage your reservations effortlessly.',
+    icon: 'list',
     gradient: ['#6b12e7', '#8b5cf6'],
   },
   {
     id: 4,
-    title: 'Explore Every Sport You Love',
+    title: 'Find Grounds Near You',
     subtitle:
-      'From cricket to football, discover all sports and connect with enthusiasts.',
-    icon: 'football',
+      'Discover nearby sports facilities with detailed information about pricing, facilities, and availability. Book instantly!',
+    icon: 'map',
     gradient: ['#FF6B6B', '#FF8E53'],
   },
 ];

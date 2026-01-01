@@ -8,6 +8,7 @@ import {
   TouchableOpacity,
   Animated,
   ActivityIndicator,
+  // Image, // Commented out - using AnimatedLogo instead
 } from 'react-native';
 import LinearGradient from 'react-native-linear-gradient';
 import { useNavigation } from '@react-navigation/native';
@@ -18,6 +19,7 @@ import Input from '../../components/Input';
 import GradientButton from '../../components/GradientButton';
 import { forgotPasswordSchema, validate } from '../../utils/validation';
 import { authService } from '../../services/authService';
+import AnimatedLogo from '../../components/AnimatedLogo';
 
 const ForgotPasswordScreen = () => {
   const navigation = useNavigation();
@@ -100,6 +102,16 @@ const ForgotPasswordScreen = () => {
         style={styles.keyboardView}
       >
         <View style={styles.content}>
+          <View style={styles.logoContainer}>
+            {/* <AnimatedLogo size={120} ballSize={24} /> */}
+            {/* Old logo code - commented out
+            <Image
+              source={require('../../assets/images/logo.png')}
+              style={styles.logo}
+              resizeMode="contain"
+            />
+            */}
+          </View>
           <View style={styles.header}>
             <Text style={styles.title}>Forgot Password?</Text>
             <Text style={styles.subtitle}>
@@ -122,36 +134,20 @@ const ForgotPasswordScreen = () => {
               error={errors.email}
             />
 
-            <Animated.View style={{ transform: [{ scale: buttonScale }] }}>
-              <GradientButton
-                title={
-                  loading ? (
-                    <View
-                      style={{
-                        flexDirection: 'row',
-                        alignItems: 'center',
-                        justifyContent: 'center',
-                      }}
-                    >
-                      <ActivityIndicator
-                        size="small"
-                        color="#fff"
-                        style={{ marginRight: 10 }}
-                      />
-                      <Text style={{ color: '#fff', fontWeight: 'bold' }}>
-                        Sending code...
-                      </Text>
-                    </View>
-                  ) : (
-                    'Send Code'
-                  )
-                }
-                onPress={handleButtonPress}
-                disabled={loading}
-                colors={['#4F9DED', '#00CFFF']}
-                style={styles.submitButton}
-              />
-            </Animated.View>
+            <TouchableOpacity
+              style={[styles.loginButton, loading && styles.buttonDisabled]}
+              onPress={handleButtonPress}
+              disabled={loading}
+            >
+              {loading ? (
+                <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center' }}>
+                  <ActivityIndicator size="small" color="#fff" style={{ marginRight: 10 }} />
+                  <Text style={{ color: '#fff', fontWeight: 'bold' }}>Sending code...</Text>
+                </View>
+              ) : (
+                <Text style={styles.buttonText}>Send Code</Text>
+              )}
+            </TouchableOpacity>
 
             <View style={styles.backContainer}>
               <TouchableOpacity onPress={() => navigation.goBack()}>
@@ -179,6 +175,15 @@ const styles = StyleSheet.create({
     paddingTop: 60,
     justifyContent: 'center',
   },
+  logoContainer: {
+    alignItems: 'center',
+    marginBottom: 30,
+  },
+  // Old logo style - commented out
+  // logo: {
+  //   width: 120,
+  //   height: 120,
+  // },
   header: {
     alignItems: 'center',
     marginBottom: 40,
@@ -200,9 +205,22 @@ const styles = StyleSheet.create({
   formContainer: {
     flex: 1,
   },
-  submitButton: {
-    width: '100%',
+  loginButton: {
+    backgroundColor: '#4F9DED',
+    borderRadius: 14,
+    padding: 16,
+    alignItems: 'center',
+    marginTop: 8,
     marginBottom: 24,
+    width: '100%',
+  },
+  buttonDisabled: {
+    opacity: 0.6,
+  },
+  buttonText: {
+    fontSize: 16,
+    fontWeight: 'bold',
+    color: '#fff',
   },
   backContainer: {
     alignItems: 'center',

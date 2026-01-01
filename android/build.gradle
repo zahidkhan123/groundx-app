@@ -4,6 +4,7 @@ buildscript {
         minSdkVersion = 24
         compileSdkVersion = 36
         targetSdkVersion = 36
+        googlePlayServicesVersion = "17.0.0"
         // NDK version - commented out to use default/installed version
         // ndkVersion = "27.1.12297006"
         kotlinVersion = "2.1.20"
@@ -20,3 +21,10 @@ buildscript {
 }
 
 apply plugin: "com.facebook.react.rootproject"
+
+allprojects {
+    tasks.withType(JavaCompile).configureEach {
+        sourceCompatibility = JavaVersion.VERSION_17
+        targetCompatibility = JavaVersion.VERSION_17
+    }
+}

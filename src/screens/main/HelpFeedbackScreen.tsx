@@ -22,7 +22,7 @@ export default function HelpFeedbackScreen({ navigation }: any) {
   const [subject, setSubject] = useState('');
   const [message, setMessage] = useState('');
   const [type, setType] = useState<'help' | 'feedback'>('help');
-
+ console.log("user",user)
   const handleSubmit = async () => {
     if (!subject.trim()) {
       Toast.show({
@@ -44,7 +44,7 @@ export default function HelpFeedbackScreen({ navigation }: any) {
 
     try {
       setLoading(true);
-
+      
       const response = await api.post('/support/contact', {
         type,
         subject: subject.trim(),

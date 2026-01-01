@@ -12,6 +12,8 @@ import {
   Alert,
   Platform,
   KeyboardAvoidingView,
+  Modal,
+  Pressable,
 } from 'react-native';
 import LinearGradient from 'react-native-linear-gradient';
 import { useNavigation, useRoute } from '@react-navigation/native';
@@ -33,7 +35,7 @@ const BUTTON_BG = '#4F9DED';
 const BUTTON_TEXT = '#fff';
 
 /**
- * Profile Setup Screen - groundlyx
+ * Profile Setup Screen - playlio
  * After role selection, user completes their profile
  */
 export default function ProfileSetupScreen() {
@@ -45,6 +47,10 @@ export default function ProfileSetupScreen() {
   const [appConfig, setAppConfig] = useState<AppConfig | null>(null);
   const [loadingConfig, setLoadingConfig] = useState(true);
   const [selectedState, setSelectedState] = useState<string>('');
+  const [showStatePicker, setShowStatePicker] = useState(false);
+  const [showCityPicker, setShowCityPicker] = useState(false);
+  const [showOwnerStatePicker, setShowOwnerStatePicker] = useState(false);
+  const [showOwnerCityPicker, setShowOwnerCityPicker] = useState(false);
 
   // Player form state
   const [playerData, setPlayerData] = useState({
@@ -55,14 +61,12 @@ export default function ProfileSetupScreen() {
     city: '',
     phone: '',
     avatar: '',
-    cnic: '',
   });
 
   // Ground owner form state
   const [ownerData, setOwnerData] = useState({
     ownerName: '',
     phone: '',
-    cnic: '',
     businessName: '',
     groundName: '',
     groundAddress: '',
@@ -120,7 +124,6 @@ export default function ProfileSetupScreen() {
         city: playerData.city,
         phone: playerData.phone,
         avatar: playerData.avatar,
-        cnic: playerData.cnic,
       });
 
       if (response.success) {
@@ -158,7 +161,7 @@ export default function ProfileSetupScreen() {
 
   const handleOwnerSubmit = async () => {
     // Validate all required fields including state
-    if (!ownerData.ownerName || !ownerData.phone || !ownerData.cnic || !ownerData.businessName || 
+    if (!ownerData.ownerName || !ownerData.phone || !ownerData.businessName || 
         !ownerData.groundName || !ownerData.groundAddress || !ownerData.state || !ownerData.city) {
       Alert.alert('Error', 'Please fill in all required fields including State');
       return;
@@ -169,7 +172,6 @@ export default function ProfileSetupScreen() {
       const response = await createGroundOwnerProfile({
         ownerName: ownerData.ownerName,
         phone: ownerData.phone,
-        cnic: ownerData.cnic,
         businessName: ownerData.businessName,
         groundName: ownerData.groundName,
         groundAddress: ownerData.groundAddress,
@@ -290,6 +292,60 @@ export default function ProfileSetupScreen() {
                   <Text style={styles.label}>State *</Text>
                   {loadingConfig ? (
                     <ActivityIndicator size="small" color={PRIMARY} />
+                  ) : Platform.OS === 'ios' ? (
+                    <>
+                      <TouchableOpacity
+                        style={styles.pickerButton}
+                        onPress={() => setShowStatePicker(true)}
+                      >
+                        <Text style={styles.pickerButtonText}>
+                          {playerData.state
+                            ? appConfig?.states.find((s) => s._id === playerData.state)?.name || 'Select State'
+                            : 'Select State'}
+                        </Text>
+                        <Text style={styles.pickerButtonIcon}>▼</Text>
+                      </TouchableOpacity>
+                      <Modal
+                        visible={showStatePicker}
+                        transparent={true}
+                        animationType="slide"
+                        onRequestClose={() => setShowStatePicker(false)}
+                      >
+                        <Pressable
+                          style={styles.modalOverlay}
+                          onPress={() => setShowStatePicker(false)}
+                        >
+                          <View style={styles.modalBackdrop} />
+                        </Pressable>
+                        <View style={styles.modalContent}>
+                          <View style={styles.modalHeader}>
+                            <Text style={styles.modalTitle}>Select State</Text>
+                            <TouchableOpacity
+                              onPress={() => setShowStatePicker(false)}
+                              style={styles.closeButton}
+                            >
+                              <Text style={styles.closeButtonText}>✕</Text>
+                            </TouchableOpacity>
+                          </View>
+                          <View style={styles.pickerModalContainer}>
+                            <Picker
+                              selectedValue={playerData.state}
+                              onValueChange={(value) => {
+                                setPlayerData({ ...playerData, state: value, city: '' });
+                                setTimeout(() => setShowStatePicker(false), 200);
+                              }}
+                              style={styles.pickerModal}
+                              itemStyle={styles.pickerItem}
+                            >
+                              <Picker.Item label="Select State" value="" />
+                              {appConfig?.states.map((state) => (
+                                <Picker.Item key={state._id} label={state.name} value={state._id} />
+                              ))}
+                            </Picker>
+                          </View>
+                        </View>
+                      </Modal>
+                    </>
                   ) : (
                     <View style={styles.pickerContainer}>
                       <Picker
@@ -313,6 +369,63 @@ export default function ProfileSetupScreen() {
                   <Text style={styles.label}>City *</Text>
                   {loadingConfig ? (
                     <ActivityIndicator size="small" color={PRIMARY} />
+                  ) : Platform.OS === 'ios' ? (
+                    <>
+                      <TouchableOpacity
+                        style={[styles.pickerButton, !playerData.state && styles.pickerButtonDisabled]}
+                        onPress={() => playerData.state && setShowCityPicker(true)}
+                        disabled={!playerData.state}
+                      >
+                        <Text style={[styles.pickerButtonText, !playerData.state && styles.pickerButtonTextDisabled]}>
+                          {playerData.city
+                            ? getCitiesForState(playerData.state).find((c) => c._id === playerData.city)?.name || 'Select City'
+                            : playerData.state
+                            ? 'Select City'
+                            : 'Select State first'}
+                        </Text>
+                        <Text style={[styles.pickerButtonIcon, !playerData.state && styles.pickerButtonTextDisabled]}>▼</Text>
+                      </TouchableOpacity>
+                      <Modal
+                        visible={showCityPicker}
+                        transparent={true}
+                        animationType="slide"
+                        onRequestClose={() => setShowCityPicker(false)}
+                      >
+                        <Pressable
+                          style={styles.modalOverlay}
+                          onPress={() => setShowCityPicker(false)}
+                        >
+                          <View style={styles.modalBackdrop} />
+                        </Pressable>
+                        <View style={styles.modalContent}>
+                          <View style={styles.modalHeader}>
+                            <Text style={styles.modalTitle}>Select City</Text>
+                            <TouchableOpacity
+                              onPress={() => setShowCityPicker(false)}
+                              style={styles.closeButton}
+                            >
+                              <Text style={styles.closeButtonText}>✕</Text>
+                            </TouchableOpacity>
+                          </View>
+                          <View style={styles.pickerModalContainer}>
+                            <Picker
+                              selectedValue={playerData.city}
+                              onValueChange={(value) => {
+                                setPlayerData({ ...playerData, city: value });
+                                setTimeout(() => setShowCityPicker(false), 200);
+                              }}
+                              style={styles.pickerModal}
+                              itemStyle={styles.pickerItem}
+                            >
+                              <Picker.Item label="Select City" value="" />
+                              {getCitiesForState(playerData.state).map((city) => (
+                                <Picker.Item key={city._id} label={city.name} value={city._id} />
+                              ))}
+                            </Picker>
+                          </View>
+                        </View>
+                      </Modal>
+                    </>
                   ) : (
                     <View style={styles.pickerContainer}>
                       <Picker
@@ -340,17 +453,6 @@ export default function ProfileSetupScreen() {
                     value={playerData.phone}
                     onChangeText={(text) => setPlayerData({ ...playerData, phone: text })}
                     keyboardType="phone-pad"
-                  />
-                </View>
-
-                <View style={styles.inputContainer}>
-                  <Text style={styles.label}>CNIC (Optional)</Text>
-                  <TextInput
-                    style={styles.input}
-                    placeholder="Enter your CNIC"
-                    placeholderTextColor={SUBTLE_TEXT}
-                    value={playerData.cnic}
-                    onChangeText={(text) => setPlayerData({ ...playerData, cnic: text })}
                   />
                 </View>
 
@@ -415,17 +517,6 @@ export default function ProfileSetupScreen() {
                 </View>
 
                 <View style={styles.inputContainer}>
-                  <Text style={styles.label}>CNIC *</Text>
-                  <TextInput
-                    style={styles.input}
-                    placeholder="Enter CNIC"
-                    placeholderTextColor={SUBTLE_TEXT}
-                    value={ownerData.cnic}
-                    onChangeText={(text) => setOwnerData({ ...ownerData, cnic: text })}
-                  />
-                </View>
-
-                <View style={styles.inputContainer}>
                   <Text style={styles.label}>Business Name *</Text>
                   <TextInput
                     style={styles.input}
@@ -463,6 +554,60 @@ export default function ProfileSetupScreen() {
                   <Text style={styles.label}>State *</Text>
                   {loadingConfig ? (
                     <ActivityIndicator size="small" color={PRIMARY} />
+                  ) : Platform.OS === 'ios' ? (
+                    <>
+                      <TouchableOpacity
+                        style={styles.pickerButton}
+                        onPress={() => setShowOwnerStatePicker(true)}
+                      >
+                        <Text style={styles.pickerButtonText}>
+                          {ownerData.state
+                            ? appConfig?.states.find((s) => s._id === ownerData.state)?.name || 'Select State'
+                            : 'Select State'}
+                        </Text>
+                        <Text style={styles.pickerButtonIcon}>▼</Text>
+                      </TouchableOpacity>
+                      <Modal
+                        visible={showOwnerStatePicker}
+                        transparent={true}
+                        animationType="slide"
+                        onRequestClose={() => setShowOwnerStatePicker(false)}
+                      >
+                        <Pressable
+                          style={styles.modalOverlay}
+                          onPress={() => setShowOwnerStatePicker(false)}
+                        >
+                          <View style={styles.modalBackdrop} />
+                        </Pressable>
+                        <View style={styles.modalContent}>
+                          <View style={styles.modalHeader}>
+                            <Text style={styles.modalTitle}>Select State</Text>
+                            <TouchableOpacity
+                              onPress={() => setShowOwnerStatePicker(false)}
+                              style={styles.closeButton}
+                            >
+                              <Text style={styles.closeButtonText}>✕</Text>
+                            </TouchableOpacity>
+                          </View>
+                          <View style={styles.pickerModalContainer}>
+                            <Picker
+                              selectedValue={ownerData.state}
+                              onValueChange={(value) => {
+                                setOwnerData({ ...ownerData, state: value, city: '' });
+                                setTimeout(() => setShowOwnerStatePicker(false), 200);
+                              }}
+                              style={styles.pickerModal}
+                              itemStyle={styles.pickerItem}
+                            >
+                              <Picker.Item label="Select State" value="" />
+                              {appConfig?.states.map((state) => (
+                                <Picker.Item key={state._id} label={state.name} value={state._id} />
+                              ))}
+                            </Picker>
+                          </View>
+                        </View>
+                      </Modal>
+                    </>
                   ) : (
                     <View style={styles.pickerContainer}>
                       <Picker
@@ -486,6 +631,63 @@ export default function ProfileSetupScreen() {
                   <Text style={styles.label}>City *</Text>
                   {loadingConfig ? (
                     <ActivityIndicator size="small" color={PRIMARY} />
+                  ) : Platform.OS === 'ios' ? (
+                    <>
+                      <TouchableOpacity
+                        style={[styles.pickerButton, !ownerData.state && styles.pickerButtonDisabled]}
+                        onPress={() => ownerData.state && setShowOwnerCityPicker(true)}
+                        disabled={!ownerData.state}
+                      >
+                        <Text style={[styles.pickerButtonText, !ownerData.state && styles.pickerButtonTextDisabled]}>
+                          {ownerData.city
+                            ? getCitiesForState(ownerData.state).find((c) => c._id === ownerData.city)?.name || 'Select City'
+                            : ownerData.state
+                            ? 'Select City'
+                            : 'Select State first'}
+                        </Text>
+                        <Text style={[styles.pickerButtonIcon, !ownerData.state && styles.pickerButtonTextDisabled]}>▼</Text>
+                      </TouchableOpacity>
+                      <Modal
+                        visible={showOwnerCityPicker}
+                        transparent={true}
+                        animationType="slide"
+                        onRequestClose={() => setShowOwnerCityPicker(false)}
+                      >
+                        <Pressable
+                          style={styles.modalOverlay}
+                          onPress={() => setShowOwnerCityPicker(false)}
+                        >
+                          <View style={styles.modalBackdrop} />
+                        </Pressable>
+                        <View style={styles.modalContent}>
+                          <View style={styles.modalHeader}>
+                            <Text style={styles.modalTitle}>Select City</Text>
+                            <TouchableOpacity
+                              onPress={() => setShowOwnerCityPicker(false)}
+                              style={styles.closeButton}
+                            >
+                              <Text style={styles.closeButtonText}>✕</Text>
+                            </TouchableOpacity>
+                          </View>
+                          <View style={styles.pickerModalContainer}>
+                            <Picker
+                              selectedValue={ownerData.city}
+                              onValueChange={(value) => {
+                                setOwnerData({ ...ownerData, city: value });
+                                setTimeout(() => setShowOwnerCityPicker(false), 200);
+                              }}
+                              style={styles.pickerModal}
+                              itemStyle={styles.pickerItem}
+                            >
+                              <Picker.Item label="Select City" value="" />
+                              {getCitiesForState(ownerData.state).map((city) => (
+                                <Picker.Item key={city._id} label={city.name} value={city._id} />
+                              ))}
+                            </Picker>
+                          </View>
+                        </View>
+                      </Modal>
+                    </>
                   ) : (
                     <View style={styles.pickerContainer}>
                       <Picker
@@ -599,6 +801,79 @@ const styles = StyleSheet.create({
   picker: {
     color: LIGHT_TEXT,
     height: 50,
+  },
+  pickerButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    backgroundColor: FIELD_BG,
+    borderWidth: 1,
+    borderColor: FIELD_BORDER,
+    borderRadius: 12,
+    padding: 16,
+    marginTop: 8,
+  },
+  pickerButtonText: {
+    fontSize: 16,
+    color: LIGHT_TEXT,
+    flex: 1,
+  },
+  pickerButtonTextDisabled: {
+    color: SUBTLE_TEXT,
+  },
+  pickerButtonDisabled: {
+    opacity: 0.5,
+  },
+  pickerButtonIcon: {
+    fontSize: 12,
+    color: PRIMARY,
+    marginLeft: 8,
+  },
+  modalOverlay: {
+    flex: 1,
+    backgroundColor: 'rgba(0, 0, 0, 0.7)',
+    justifyContent: 'flex-end',
+  },
+  modalBackdrop: {
+    flex: 1,
+  },
+  modalContent: {
+    backgroundColor: '#1a1a2e',
+    borderTopLeftRadius: 24,
+    borderTopRightRadius: 24,
+    paddingBottom: 40,
+    maxHeight: '50%',
+  },
+  modalHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    padding: 20,
+    borderBottomWidth: 1,
+    borderBottomColor: 'rgba(255, 255, 255, 0.1)',
+  },
+  modalTitle: {
+    fontSize: 20,
+    fontWeight: '600',
+    color: LIGHT_TEXT,
+  },
+  closeButton: {
+    padding: 4,
+  },
+  closeButtonText: {
+    fontSize: 24,
+    color: LIGHT_TEXT,
+    fontWeight: '300',
+  },
+  pickerModalContainer: {
+    paddingVertical: 20,
+  },
+  pickerModal: {
+    height: 200,
+  },
+  pickerItem: {
+    color: LIGHT_TEXT,
+    fontSize: 18,
   },
   textArea: {
     minHeight: 100,

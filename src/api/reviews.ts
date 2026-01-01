@@ -1,4 +1,4 @@
-// path: SportsHub/src/api/reviews.ts
+// path: Playlio/src/api/reviews.ts
 import { api } from '../services/api';
 
 export type ReviewTag = 'pitch' | 'lighting' | 'washrooms' | 'staff' | 'value';

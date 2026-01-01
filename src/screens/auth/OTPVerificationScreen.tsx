@@ -8,24 +8,26 @@ import {
   Platform,
   Animated,
   TouchableOpacity,
+  ActivityIndicator,
+  // Image, // Commented out - using AnimatedLogo instead
 } from 'react-native';
 import LinearGradient from 'react-native-linear-gradient';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { useNavigation, useRoute } from '@react-navigation/native';
+import { useNavigation, useRoute, CommonActions } from '@react-navigation/native';
 import Toast from 'react-native-toast-message';
 import Icon from 'react-native-vector-icons/Ionicons';
 
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import GradientButton from '../../components/GradientButton';
 import { otpSchema, validate } from '../../utils/validation';
 import { authService } from '../../services/authService';
 import { useAuth } from '../../context/AuthContext';
 import { api } from '../../services/api';
+import AnimatedLogo from '../../components/AnimatedLogo';
 
 const OTPVerificationScreen: React.FC = () => {
   const navigation = useNavigation();
   const route = useRoute();
-  const { loadStoredAuth } = useAuth();
+  const { loadStoredAuth, isAuthenticated, logout, updateUserVerification, refreshUser } = useAuth();
   const email = (route.params as any)?.email || '';
   const isPasswordReset = (route.params as any)?.isPasswordReset || false;
 
@@ -51,11 +53,30 @@ const OTPVerificationScreen: React.FC = () => {
     }
   }, [countdown]);
 
+  // Call verify automatically as soon as all 4 OTP fields are filled
+  // useEffect(() => {
+  //   const otpString = otp.join('');
+  //   // Only trigger if all filled (no '') and no loading, and no error
+  //   if (
+  //     otpString.length === 4 &&
+  //     otp.every(d => d.length === 1) 
+  //   ) {
+  //     handleVerify();
+  //   }
+  //   // eslint-disable-next-line react-hooks/exhaustive-deps
+  // }, [otp]);
+
   const handleOtpChange = (index: number, value: string) => {
     if (value && !/^\d+$/.test(value)) return;
 
+    // Clear errors when user starts typing new OTP
+    if (errors.otp) {
+      setErrors({});
+    }
+
     const newOtp = [...otp];
     newOtp[index] = value.slice(-1);
+
     setOtp(newOtp);
 
     if (value && index < 3) {
@@ -78,6 +99,19 @@ const OTPVerificationScreen: React.FC = () => {
     ]).start();
   };
 
+  const handleOtpFocus = (index: number) => {
+    // Clear the field when user focuses on it if it already has a value
+    if (otp[index]) {
+      const newOtp = [...otp];
+      newOtp[index] = '';
+      setOtp(newOtp);
+      // Clear errors when user focuses on a field
+      if (errors.otp) {
+        setErrors({});
+      }
+    }
+  };
+
   const handleKeyPress = (index: number, key: string) => {
     if (key === 'Backspace' && !otp[index] && index > 0) {
       inputRefs.current[index - 1]?.focus();
@@ -85,9 +119,18 @@ const OTPVerificationScreen: React.FC = () => {
   };
 
   const handleVerify = async () => {
+    console.log('🔐 handleVerify called');
     const otpString = otp.join('');
-    const validation = validate(otpSchema, { otp: otpString });
+    console.log('🔐 otpString:', otpString);
 
+    // Check if all fields are filled
+    if (otpString.length !== 4) {
+      setErrors({ otp: 'Please enter the complete 4-digit code' });
+      return;
+    }
+
+    const validation = validate(otpSchema, { otp: otpString });
+console.log('validation errors:', validation.errors);
     if (!validation.isValid) {
       setErrors(validation.errors);
       return;
@@ -96,14 +139,15 @@ const OTPVerificationScreen: React.FC = () => {
     setErrors({});
     setLoading(true);
 
-    try {
-      // No Toast here for OTP error
-      const result = await authService.verifyOTP(email, otpString);
+    console.log('🔐 Starting OTP verification:', { email, otp: otpString });
 
-      // Check if OTP verification was successful
+    try {
+      console.log('📞 Calling authService.verifyOTP...');
+      const result = await authService.verifyOTP(email, otpString);
+      console.log('✅ verifyOTP response received:', result);
+
       if (result && result.success === true) {
         if (isPasswordReset) {
-          // For password reset, navigate with email and otp
           navigation.navigate(
             'ResetPassword' as never,
             {
@@ -112,7 +156,6 @@ const OTPVerificationScreen: React.FC = () => {
             } as never,
           );
         } else {
-          // Save token and user to AsyncStorage if they exist in the response
           const token = result.data?.token || result.data?.accessToken;
           if (token) {
             await AsyncStorage.setItem('token', token);
@@ -131,10 +174,21 @@ const OTPVerificationScreen: React.FC = () => {
             );
           }
 
-          // Reload auth state from AsyncStorage immediately
-          // This will update the AuthContext and RootNavigator will switch to MainStack
-          // Even if token/user weren't in the response, they might already be in AsyncStorage from registration
-          await loadStoredAuth();
+          // Get user data before updating auth state
+          const storedUser = await AsyncStorage.getItem('user');
+          let user = null;
+          if (storedUser) {
+            user = JSON.parse(storedUser);
+          }
+
+          // Update user verification status using AuthContext
+          if (user) {
+            user.isVerified = true;
+            user.verifiedAt = new Date().toISOString();
+            await AsyncStorage.setItem('user', JSON.stringify(user));
+            // Update AuthContext state
+            await updateUserVerification(true);
+          }
 
           setShowSuccess(true);
 
@@ -144,20 +198,66 @@ const OTPVerificationScreen: React.FC = () => {
             text2: 'Your account has been successfully verified.',
           });
 
-          // RootNavigator will automatically switch to MainStack when isAuthenticated becomes true
-          // The navigation happens automatically when the AuthContext state updates
+          // Refresh auth state to ensure RootNavigator has latest user data
+          await refreshUser();
+
+          // Navigate based on profile completion status
+          // RootNavigator will handle navigation, but we need to navigate within AuthStack
+          if (user && !user.isProfileCompleted) {
+            // Profile not completed - navigate to RoleSelection in AuthStack
+            // Use CommonActions.reset to replace the entire stack and prevent back navigation
+            setTimeout(() => {
+              try {
+                navigation.dispatch(
+                  CommonActions.reset({
+                    index: 0,
+                    routes: [
+                      { 
+                        name: 'RoleSelection', 
+                        params: { userId: user._id || user.id } 
+                      }
+                    ],
+                  })
+                );
+              } catch (error) {
+                console.error('Navigation error:', error);
+                // Fallback: try regular navigate
+                navigation.navigate('RoleSelection' as never, { userId: user._id || user.id } as never);
+              }
+            }, 1500);
+          } else {
+            // Profile already completed - RootNavigator will automatically switch to MainStack
+            // No manual navigation needed, just wait a bit for state to update
+            setTimeout(() => {
+              // RootNavigator should detect the change and switch to MainStack
+            }, 500);
+          }
         }
       } else {
-        // OTP verification failed - only box border should be red, do not show alert
+        console.log('❌ OTP verification failed:', result);
         setErrors({ otp: result?.message || 'Invalid OTP. Please try again.' });
         setOtp(['', '', '', '']);
-        inputRefs.current[0]?.focus();
+        setTimeout(() => {
+          inputRefs.current[0]?.focus();
+        }, 100);
       }
-    } catch {
-      // Only show red border, don't show alert
-      setErrors({ otp: 'Something went wrong. Please try again.' });
+    } catch (error: any) {
+      console.error('❌ OTP verification error:', error);
+      console.error('Error details:', {
+        message: error?.message,
+        response: error?.response?.data,
+        status: error?.response?.status,
+        config: error?.config,
+      });
+      const errorMessage = 
+        error?.response?.data?.message ||
+        error?.message ||
+        'Something went wrong. Please try again.';
+      setErrors({ otp: errorMessage });
       setOtp(['', '', '', '']);
-      inputRefs.current[0]?.focus();
+      setTimeout(() => {
+        inputRefs.current[0]?.focus();
+      }, 100);
     } finally {
       setLoading(false);
     }
@@ -167,7 +267,11 @@ const OTPVerificationScreen: React.FC = () => {
     if (countdown > 0) return;
     setResendLoading(true);
     try {
-      const result = await authService.resendOTP(email);
+      // For password reset, use forgotPassword endpoint to resend OTP
+      // For registration/verification, use resendOTP endpoint
+      const result = isPasswordReset 
+        ? await authService.forgotPassword(email)
+        : await authService.resendOTP(email);
 
       if (result.success) {
         setCountdown(60);
@@ -227,7 +331,28 @@ const OTPVerificationScreen: React.FC = () => {
           <View style={styles.topBar}>
             <TouchableOpacity
               style={styles.backButton}
-              onPress={() => navigation.goBack()}
+              onPress={async () => {
+                if (isAuthenticated && !isPasswordReset) {
+                  await logout();
+                  navigation.dispatch(
+                    CommonActions.reset({
+                      index: 0,
+                      routes: [{ name: 'Login' as never }],
+                    })
+                  );
+                } else {
+                  if (navigation.canGoBack()) {
+                    navigation.goBack();
+                  } else {
+                    navigation.dispatch(
+                      CommonActions.reset({
+                        index: 0,
+                        routes: [{ name: 'Login' as never }],
+                      })
+                    );
+                  }
+                }
+              }}
               activeOpacity={0.7}
             >
               <Icon name="arrow-back" size={24} color="#FFFFFF" />
@@ -235,6 +360,16 @@ const OTPVerificationScreen: React.FC = () => {
           </View>
 
           <View style={styles.content}>
+            <View style={styles.logoContainer}>
+              {/* <AnimatedLogo size={120} ballSize={24} /> */}
+              {/* Old logo code - commented out
+              <Image
+                source={require('../../assets/images/logo.png')}
+                style={styles.logo}
+                resizeMode="contain"
+              />
+              */}
+            </View>
             <View style={styles.header}>
               <Text style={styles.title}>Verify Your Account</Text>
               <Text style={styles.subtitle}>
@@ -251,7 +386,9 @@ const OTPVerificationScreen: React.FC = () => {
                     style={{ transform: [{ scale: scaleValues[index] }] }}
                   >
                     <TextInput
-                      ref={ref => (inputRefs.current[index] = ref)}
+                      ref={(ref) => {
+                        inputRefs.current[index] = ref;
+                      }}
                       style={[
                         styles.otpInput,
                         digit && styles.otpInputFilled,
@@ -259,12 +396,13 @@ const OTPVerificationScreen: React.FC = () => {
                       ]}
                       value={digit}
                       onChangeText={value => handleOtpChange(index, value)}
+                      onFocus={() => handleOtpFocus(index)}
                       onKeyPress={({ nativeEvent }) =>
                         handleKeyPress(index, nativeEvent.key)
                       }
                       keyboardType="number-pad"
                       maxLength={1}
-                      selectTextOnFocus
+                      selectTextOnFocus={false}
                       autoFocus={index === 0}
                     />
                   </Animated.View>
@@ -272,17 +410,23 @@ const OTPVerificationScreen: React.FC = () => {
               })}
             </View>
             {/* No error text UI, just show red border on OTP inputs when error */}
-            <GradientButton
-              title={loading ? 'Verifying' : 'Verify'}
+            <TouchableOpacity
+              style={[
+                styles.loginButton,
+                (loading || otp.some(d => !d)) && styles.buttonDisabled,
+              ]}
               onPress={handleVerify}
               disabled={loading || otp.some(d => !d)}
-              colors={
-                otp.every(d => d)
-                  ? ['#4F9DED', '#00CFFF']
-                  : ['#3b4754', '#2a2d34']
-              }
-              style={styles.verifyButton}
-            />
+            >
+              {loading ? (
+                <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center' }}>
+                  <ActivityIndicator size="small" color="#fff" style={{ marginRight: 10 }} />
+                  <Text style={{ color: '#fff', fontWeight: 'bold' }}>Verifying...</Text>
+                </View>
+              ) : (
+                <Text style={styles.buttonText}>Verify</Text>
+              )}
+            </TouchableOpacity>
 
             <View style={styles.resendContainer}>
               <Text style={styles.resendText}>
@@ -342,6 +486,15 @@ const styles = StyleSheet.create({
     padding: 20,
     justifyContent: 'center',
   },
+  logoContainer: {
+    alignItems: 'center',
+    marginBottom: 30,
+  },
+  // Old logo style - commented out
+  // logo: {
+  //   width: 120,
+  //   height: 120,
+  // },
   header: {
     alignItems: 'center',
     marginBottom: 40,
@@ -394,9 +547,22 @@ const styles = StyleSheet.create({
     textAlign: 'center',
     marginBottom: 16,
   },
-  verifyButton: {
-    width: '100%',
+  loginButton: {
+    backgroundColor: '#4F9DED',
+    borderRadius: 14,
+    padding: 16,
+    alignItems: 'center',
+    marginTop: 8,
     marginBottom: 24,
+    width: '100%',
+  },
+  buttonDisabled: {
+    opacity: 0.6,
+  },
+  buttonText: {
+    fontSize: 16,
+    fontWeight: 'bold',
+    color: '#fff',
   },
   resendContainer: {
     flexDirection: 'row',

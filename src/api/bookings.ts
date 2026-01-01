@@ -1,16 +1,19 @@
-// path: SportsHub/src/api/bookings.ts
+// path: Playlio/src/api/bookings.ts
 import { api } from '../services/api';
 
 export interface Booking {
   _id: string;
   userId: string;
-  groundId: string;
+  groundId: {
+    _id: string;
+    name: string;
+  };
   date: string;
   startTime: string;
   endTime: string;
   duration: number;
   totalAmount: number;
-  status: 'pending_payment' | 'confirmed' | 'cancelled' | 'completed' | 'refunded';
+  status: 'pending_payment' | 'pending_confirmation' | 'confirmed' | 'cancelled' | 'completed' | 'refunded' | 'rejected';
   paymentStatus: 'pending' | 'paid' | 'failed' | 'refunded';
   paymentMethod?: 'jazzcash' | 'easypaisa' | 'card' | 'cash';
   cancellationPolicy: 'flexible' | 'moderate' | 'strict';
@@ -33,6 +36,10 @@ export interface CreateBookingData {
   startTime: string; // HH:mm format
   endTime: string; // HH:mm format
   paymentMethod?: 'jazzcash' | 'easypaisa' | 'card' | 'cash';
+  advanceAmount?: number; // 25% advance for pay at venue
+  paymentProof?: string; // URL to payment proof
+  paymentProofKey?: string; // S3 key for payment proof
+  userNote?: string; // Optional note/reference from user
 }
 
 export interface UploadProofData {
@@ -50,9 +57,9 @@ export const bookingsAPI = {
   },
 
   // Get my bookings
-  getMyBookings: async (status?: string) => {
+  getMyBookings: async (status?: string, type?: 'upcoming' | 'past') => {
     const response = await api.get('/bookings/my', {
-      params: { status },
+      params: { status, type },
     });
     return response.data;
   },

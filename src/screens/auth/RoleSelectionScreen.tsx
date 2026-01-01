@@ -15,17 +15,19 @@ import { api } from '../../services/api';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
 /**
- * Role Selection Screen - groundlyx
+ * Role Selection Screen - playlio
  * After signup, user selects player or ground owner role
  */
 export default function RoleSelectionScreen() {
   const navigation = useNavigation<any>();
   const route = useRoute();
   const [loading, setLoading] = useState(false);
+  const [loadingRole, setLoadingRole] = useState<'player' | 'ground_owner' | null>(null);
   const routeUserId = (route.params as any)?.userId;
 
   const handleRoleSelect = async (role: 'player' | 'ground_owner') => {
     setLoading(true);
+    setLoadingRole(role);
     try {
       // Get userId from route params or from AsyncStorage
       let userId = routeUserId;
@@ -60,6 +62,7 @@ export default function RoleSelectionScreen() {
       } else {
         Alert.alert('Error', response.data.message || 'Failed to update role');
         setLoading(false);
+        setLoadingRole(null);
       }
     } catch (error: any) {
       console.error('Error updating role:', error);
@@ -68,6 +71,7 @@ export default function RoleSelectionScreen() {
         error?.response?.data?.message || 'Failed to update role. Please try again.'
       );
       setLoading(false);
+      setLoadingRole(null);
     }
   };
 
@@ -80,7 +84,7 @@ export default function RoleSelectionScreen() {
       <SafeAreaView style={styles.container}>
         <StatusBar barStyle="light-content" />
         <View style={styles.content}>
-          <Text style={styles.title}>Welcome to groundlyx</Text>
+          <Text style={styles.title}>Welcome to Playlio</Text>
           <Text style={styles.subtitle}>Choose your role to get started</Text>
 
           <View style={styles.roleContainer}>
@@ -88,7 +92,7 @@ export default function RoleSelectionScreen() {
             <TouchableOpacity
               style={[
                 styles.roleCard,
-                loading && styles.roleCardDisabled
+                loading && loadingRole === 'player' && styles.roleCardDisabled
               ]}
               onPress={() => handleRoleSelect('player')}
               activeOpacity={0.8}
@@ -102,7 +106,7 @@ export default function RoleSelectionScreen() {
                 </Text>
               </View>
               <View style={styles.cardGlow} />
-              {loading && (
+              {loading && loadingRole === 'player' && (
                 <View style={styles.loadingOverlay}>
                   <ActivityIndicator size="large" color="#4F9DED" />
                 </View>
@@ -113,7 +117,7 @@ export default function RoleSelectionScreen() {
             <TouchableOpacity
               style={[
                 styles.roleCard,
-                loading && styles.roleCardDisabled
+                loading && loadingRole === 'ground_owner' && styles.roleCardDisabled
               ]}
               onPress={() => handleRoleSelect('ground_owner')}
               activeOpacity={0.8}
@@ -127,7 +131,7 @@ export default function RoleSelectionScreen() {
                 </Text>
               </View>
               <View style={styles.cardGlow} />
-              {loading && (
+              {loading && loadingRole === 'ground_owner' && (
                 <View style={styles.loadingOverlay}>
                   <ActivityIndicator size="large" color="#4F9DED" />
                 </View>
@@ -135,12 +139,12 @@ export default function RoleSelectionScreen() {
             </TouchableOpacity>
           </View>
 
-          <View style={styles.registerContainer}>
+          {/* <View style={styles.registerContainer}>
             <Text style={styles.registerText}>Already have an account? </Text>
             <TouchableOpacity onPress={() => navigation.navigate('Login')}>
               <Text style={styles.registerLink}>Login</Text>
             </TouchableOpacity>
-          </View>
+          </View> */}
         </View>
       </SafeAreaView>
     </LinearGradient>

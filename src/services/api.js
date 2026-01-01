@@ -1,6 +1,6 @@
 import axios from 'axios';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { Platform } from 'react-native';
+import { Platform, Alert } from 'react-native';
 import { authEvents } from '../utils/authEvents';
 import Toast from 'react-native-toast-message';
 
@@ -8,8 +8,8 @@ import Toast from 'react-native-toast-message';
    BASE URL 
 ----------------------------------------------------- */
 const getBaseURL = () => {
-  // return 'https://groundx-backend-production.up.railway.app/api';
-  return "https://8157590b8333.ngrok-free.app/api"
+  // return 'https://api.playlio.co/api';
+  return "https://9d62e785cd1e.ngrok-free.app/api"
 };
 
 const API_BASE_URL = getBaseURL();
@@ -93,10 +93,73 @@ const shouldLogError = errorKey => {
 };
 
 /* -----------------------------------------------------
+   RATE LIMIT ALERT TRACKING
+----------------------------------------------------- */
+let isRateLimitAlertShowing = false;
+const RATE_LIMIT_ALERT_COOLDOWN = 10000; // 10 seconds cooldown between alerts
+let lastRateLimitAlertTime = 0;
+
+/* -----------------------------------------------------
    RESPONSE INTERCEPTOR
 ----------------------------------------------------- */
 api.interceptors.response.use(
-  response => response,
+  response => {
+    // Check for rate limit errors in successful responses (429 is treated as success due to validateStatus)
+    // Check both response.status and response.data for rate limit indicators
+    const isRateLimit = response.status === 429 || 
+                       response.data?.code === "RATE_LIMIT_EXCEEDED" ||
+                       response.data?.message?.toLowerCase().includes("too many requests");
+    
+    if (isRateLimit) {
+      const rateLimitMessage = response.data?.message || "Too many requests from this IP, please try again later.";
+      const retryAfter = response.data?.retryAfter;
+      const displayMessage = retryAfter 
+        ? `${rateLimitMessage} Please try again in ${Math.ceil(retryAfter / 60)} minute(s).`
+        : rateLimitMessage;
+      
+      // Only show alert if one isn't already showing and cooldown has passed
+      const now = Date.now();
+      if (!isRateLimitAlertShowing && (now - lastRateLimitAlertTime > RATE_LIMIT_ALERT_COOLDOWN)) {
+        isRateLimitAlertShowing = true;
+        lastRateLimitAlertTime = now;
+        
+        // Use setTimeout to ensure alert is shown in next event loop
+        // This prevents any blocking issues
+        setTimeout(() => {
+          Alert.alert(
+            'Too Many Requests',
+            displayMessage,
+            [
+              {
+                text: 'OK',
+                onPress: () => {
+                  // Reset flag immediately when OK is pressed
+                  isRateLimitAlertShowing = false;
+                }
+              }
+            ]
+          );
+        }, 0);
+      }
+      
+      // Also show toast as backup
+      Toast.show({
+        type: 'error',
+        text1: 'Too Many Requests',
+        text2: displayMessage,
+        position: 'top',
+        visibilityTime: 5000,
+      });
+      
+      // Convert to error so it's handled properly
+      const rateLimitError = new Error(displayMessage);
+      rateLimitError.response = response;
+      rateLimitError.userMessage = displayMessage;
+      rateLimitError.isRateLimitHandled = true; // Flag to prevent duplicate alerts
+      return Promise.reject(rateLimitError);
+    }
+    return response;
+  },
 
   async error => {
     let message = "An unexpected error occurred";
@@ -104,6 +167,10 @@ api.interceptors.response.use(
     const url = cfg.url || "unknown";
 
     const enhancedError = { ...error };
+    // Preserve the isRateLimitHandled flag if it exists
+    if (error.isRateLimitHandled) {
+      enhancedError.isRateLimitHandled = true;
+    }
 
     /* ------------------------- NETWORK ERROR ------------------------ */
     if (error.code === "ERR_NETWORK" || error.message === "Network Error") {
@@ -204,6 +271,53 @@ api.interceptors.response.use(
           enhancedError.userMessage = "Session expired. Please login again.";
           return Promise.reject(enhancedError);
         }
+      }
+
+      // Handle 429 - Rate Limit Exceeded (only if not already handled in success handler)
+      if ((status === 429 || errorCode === "RATE_LIMIT_EXCEEDED") && !enhancedError.isRateLimitHandled) {
+        const rateLimitMessage = errorMessage || "Too many requests from this IP, please try again later.";
+        const retryAfter = error.response.data?.retryAfter;
+        const displayMessage = retryAfter 
+          ? `${rateLimitMessage} Please try again in ${Math.ceil(retryAfter / 60)} minute(s).`
+          : rateLimitMessage;
+        
+        // Only show alert if one isn't already showing and cooldown has passed
+        const now = Date.now();
+        if (!isRateLimitAlertShowing && (now - lastRateLimitAlertTime > RATE_LIMIT_ALERT_COOLDOWN)) {
+          isRateLimitAlertShowing = true;
+          lastRateLimitAlertTime = now;
+          
+          // Show alert dialog for rate limit errors
+          // Use setTimeout to ensure alert is shown in next event loop
+          setTimeout(() => {
+            Alert.alert(
+              'Too Many Requests',
+              displayMessage,
+              [
+                {
+                  text: 'OK',
+                  onPress: () => {
+                    // Reset flag immediately when OK is pressed
+                    isRateLimitAlertShowing = false;
+                  }
+                }
+              ]
+            );
+          }, 0);
+        }
+        
+        // Also show toast as backup
+        Toast.show({
+          type: 'error',
+          text1: 'Too Many Requests',
+          text2: displayMessage,
+          position: 'top',
+          visibilityTime: 5000,
+        });
+        
+        enhancedError.userMessage = displayMessage;
+        enhancedError.isRateLimitHandled = true;
+        return Promise.reject(enhancedError);
       }
 
       // Generic API error

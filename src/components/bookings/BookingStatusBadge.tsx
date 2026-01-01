@@ -11,7 +11,11 @@ const getStatusColor = (status: string): string => {
       return '#4CAF50';
     case 'pending_payment':
       return '#FF9800';
+    case 'pending_confirmation':
+      return '#FFA500'; // Orange for waiting verification
     case 'cancelled':
+      return '#F44336';
+    case 'rejected':
       return '#F44336';
     case 'completed':
       return '#2196F3';
